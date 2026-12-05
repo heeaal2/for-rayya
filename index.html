@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For Rayya</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&family=JetBrains+Mono:wght@400;600&family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, quiet, a little playful — a thank-you, not a billboard.
+   IDEA: a video export that finishes rendering into a hand-typed bouquet.
+   PICTURE: a shaded, rotating 3D ASCII bouquet of blue lilies under a live starry night sky.
+   COLOUR and TYPE: midnight navy, lily blues, one pale star-gold; Cormorant italic + JetBrains Mono.
+   LAYOUT: one centred scene; render log first, then the spinning bouquet, then credits. */
+:root{color-scheme:dark;--bg:#060a1c;--ink:#dfe8ff;--dim:#8a9bc9;--p0:#8fb8ff;--p1:#5d8cff;--p2:#b9d2ff;--gold:#ffe6a1;--stem:#5fc2a8;--wrap:#2b4596;--rib:#cfe0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#12205a 0%,#0a1233 45%,var(--bg) 100%) fixed;color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}
+html{-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-text-size-adjust:100%}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;z-index:0"></canvas>
+
+<style>
+#intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;transition:opacity .8s}
+#intro.gone{opacity:0;pointer-events:none}
+.term{width:min(560px,100%);background:rgba(8,14,40,.82);border:1px solid #23346f;border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.5);overflow:hidden}
+.term-top{display:flex;gap:7px;align-items:center;padding:11px 14px;border-bottom:1px solid #1c2a5c;color:var(--dim);font-size:13px}
+.term-top i{width:11px;height:11px;border-radius:50%;background:#2a3a73}
+.term-top span{margin-left:8px}
+#log{margin:0;padding:16px 18px 6px;font:13.5px/1.75 "JetBrains Mono",ui-monospace,monospace;color:#b8c8f2;white-space:pre-wrap;min-height:190px}
+#log b{color:var(--gold);font-weight:600}
+#log em{color:var(--p0);font-style:normal}
+.play{display:block;margin:6px 18px 18px auto;min-height:44px;padding:0 22px;border-radius:999px;border:1px solid var(--p0);background:linear-gradient(180deg,#2f56c9,#1d3a94);color:#fff;font-weight:500;letter-spacing:.01em;opacity:0;transform:translateY(6px);transition:opacity .5s,transform .5s;pointer-events:none}
+.play.show{opacity:1;transform:none;pointer-events:auto}
+.play:hover{filter:brightness(1.15)}
+</style>
+<section id="intro" aria-label="Opening">
+  <div class="term">
+    <div class="term-top"><i></i><i></i><i></i><span>export — for_rayya.mp4</span></div>
+    <pre id="log" aria-live="polite"></pre>
+    <button class="play" id="play">▶ Play</button>
+  </div>
+</section>
+
+<style>
+#stage{position:relative;z-index:1;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:44px 12px 36px;opacity:0;transition:opacity 1s}
+#stage.on{opacity:1}
+.bar{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:min(760px,calc(100% - 32px));display:flex;justify-content:space-between;color:var(--dim);font:12.5px "JetBrains Mono",monospace}
+.bar .rec::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#6fa0ff;margin-right:7px;vertical-align:1px;animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+#bq{margin:0;font:700 9px/1 "JetBrains Mono",ui-monospace,monospace;font-size:min(16px,calc((100vw - 20px)/57.6),calc((100vh - 240px)/66));font-size:min(14px,calc((100vw - 20px)/57.6),calc((100dvh - 240px)/66));white-space:pre;user-select:none;-webkit-user-select:none;cursor:grab;touch-action:pan-y}
+#bq:active{cursor:grabbing}
+#bq i{font-style:normal}
+h1{margin:14px 0 0;font:italic 600 clamp(38px,7vw,56px)/1.05 "Cormorant Garamond",Georgia,serif;text-align:center;color:#eef3ff}
+.sub{margin:8px 0 0;max-width:30em;text-align:center;color:#b6c5ee;font-size:16.5px}
+.hint{margin:12px 0 0;color:var(--gold);font-size:14px;text-align:center}
+.fade{opacity:0;transform:translateY(8px);transition:opacity 1s,transform 1s}
+.fade.show{opacity:1;transform:none}
+.ghost{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid #4b66c0;background:rgba(14,24,66,.5);color:var(--ink)}
+.ghost:hover{background:rgba(120,160,255,.15)}
+#rollBtn{margin-top:16px}
+#toast{position:fixed;top:18px;left:50%;transform:translate(-50%,-10px);z-index:7;opacity:0;transition:.4s;background:rgba(14,24,66,.9);border:1px solid #556fc4;color:var(--gold);padding:9px 16px;border-radius:999px;font-size:14px;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+<main id="stage" aria-label="Bouquet">
+  <div class="bar"><span class="rec">for_rayya.mp4</span><span id="tc">00:00:00:00</span></div>
+  <pre id="bq" role="img" aria-label="A slowly spinning 3D bouquet of blue lilies wrapped in star-print paper, drawn in text characters"></pre>
+  <h1 class="fade" id="ttl">for Rayya</h1>
+  <p class="sub fade" id="sub">Thank you for keeping me company while I was editing. I made you something too ✦</p>
+  <p class="hint fade" id="hint">Drag the bouquet to spin it · tap the sky for stars</p>
+  <button class="ghost fade" id="rollBtn">▶ End credits</button>
+</main>
+<div id="toast"></div>
+
+<style>
+#credits{position:fixed;inset:0;z-index:8;background:rgba(3,6,18,.9);overflow:hidden;opacity:0;pointer-events:none;transition:opacity 1s}
+#credits.show{opacity:1;pointer-events:auto}
+.roll{position:absolute;left:0;right:0;top:0;text-align:center;padding:0 20px}
+#credits.show .roll{animation:roll 15s linear forwards}
+@keyframes roll{from{transform:translateY(100vh)}to{transform:translateY(-100%)}}
+.roll h2{font:italic 600 34px "Cormorant Garamond",Georgia,serif;margin:0 0 34px;color:#fff}
+.roll dl{margin:0 auto;max-width:520px}
+.roll dt{color:var(--dim);font-size:14px;margin-top:22px}
+.roll dd{margin:2px 0 0;font:italic 500 25px/1.25 "Cormorant Garamond",Georgia,serif;color:#e9f0ff}
+.roll .end{margin:60px 0 40vh;color:var(--gold);font-size:15px}
+.final{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px;opacity:0;pointer-events:none;transition:opacity 1.4s}
+.final.show{opacity:1;pointer-events:auto}
+.final p{margin:0;font:italic 600 clamp(36px,8vw,60px)/1.1 "Cormorant Garamond",Georgia,serif;color:#fff;text-shadow:0 0 30px rgba(120,170,255,.6)}
+.final span{color:#b6c5ee}
+.final div{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+@media (prefers-reduced-motion:reduce){.roll{position:static;padding-top:40px}}
+</style>
+<section id="credits" aria-label="Credits">
+  <div class="roll" id="roll">
+  </div>
+  <div class="final" id="final">
+    <p>told u i wont forget</p>
+    <div><button class="ghost" id="back">Back to the bouquet</button><button class="ghost" id="again">Watch again</button></div>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const {sin,cos,sqrt,PI,abs,max,min}=Math;
+
+/* ---------- 3D bouquet model: points with normals ---------- */
+const P=[]; // x,y,z,nx,ny,nz,mat,appear,fixedLum
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],sc=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(...a)||1;return sc(a,1/l)};
+const basis=n=>{const t1=norm(cross(n,abs(n[1])<.9?[0,1,0]:[1,0,0]));return[t1,cross(n,t1)]};
+const L=0,W=1,S=2,G=3,Y=4,R=5,T=6;
+function surf(f,nu,nv,mat,tf){const e=1e-3;
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const u=i/(nu-1),v=j/(nv-1),p=f(u,v);
+    let n=cross(sub(f(min(u+e,1),v),f(u-(u+e>1?e:0),v)),sub(f(u,min(v+e,1)),f(u,v-(v+e>1?e:0))));n=norm(n);
+    P.push(...p,...n,typeof mat==='function'?mat(i,j):mat,tf(u,v),-1)}}
+function line(a,b,n,mat,t0,t1,lum){for(let i=0;i<n;i++){const u=i/(n-1),p=add(a,sc(sub(b,a),u));P.push(...p,0,0,-1,mat,t0+(t1-t0)*u,lum)}}
+function tube(a,b,r,mat,t0,t1,seg=34){const ax=norm(sub(b,a)),[p1,p2]=basis(ax);
+  for(let i=0;i<seg;i++)for(let k=0;k<10;k++){const u=i/(seg-1),th=k/10*2*PI,n=add(sc(p1,cos(th)),sc(p2,sin(th)));
+    P.push(...add(add(a,sc(sub(b,a),u)),sc(n,r)),...n,mat,t0+(t1-t0)*u,-1)}}
+function lily(c,n,Lp,idx){
+  const[t1,t2]=basis(n),t0=.5+idx*.045;
+  for(let k=0;k<6;k++){const th=k*PI/3+idx*.4,d=add(sc(t1,cos(th)),sc(t2,sin(th))),s=add(sc(t1,-sin(th)),sc(t2,cos(th)));
+    const Wd=k%2?.12:.16,Lk=Lp*(k%2?.93:1);
+    surf((u,v)=>{const w=Wd*Math.pow(sin(PI*min(u*.92+.08,1)),.75)*(v*2-1);
+      const h=Lk*(.8*sqrt(u)-1.05*u)-.4*w*w/Wd;
+      return add(add(add(c,sc(d,.03+u*Lk)),sc(s,w)),sc(n,h))},44,18,(i)=>i<12?T:L,(u)=>t0+u*.32)}
+  for(let k=0;k<6;k++){const th=k*PI/3+PI/6,d=add(sc(t1,cos(th)),sc(t2,sin(th))),e=add(add(c,sc(n,Lp*.62)),sc(d,Lp*.3));
+    line(c,e,20,Y,.82,.9,.42);line(sub(e,sc(d,.03)),add(e,sc(d,.05)),7,Y,.92,.95,1)}
+  line(c,add(c,sc(n,Lp*.7)),14,R,.84,.92,.7);
+}
+const LILIES=[[[0,1.12,0],[0,1,.1],.62]];
+for(let i=0;i<3;i++){const f=i*2*PI/3+.5;LILIES.push([[.72*cos(f),.6,.72*sin(f)],norm([1.05*cos(f),.85,1.05*sin(f)]),.58])}
+const TIE=[0,-.95,0];
+// lower stems (grow first)
+for(let i=0;i<7;i++){const f=i*2*PI/7;tube([.05*cos(f),-.9,.05*sin(f)],[.17*cos(f),-1.95,.17*sin(f)],.038,G,.12,0)}
+// stems up to each flower
+LILIES.forEach(([c,n])=>tube([c[0]*.15,-.9,c[2]*.15],sub(c,sc(n,.05)),.03,G,.28,.42,18));
+// leaves
+for(let i=0;i<3;i++){const f=i*2*PI/3+.5+PI/3,dir=norm([cos(f),.9,sin(f)]),side=[-sin(f),0,cos(f)],base=[.45*cos(f),.2,.45*sin(f)];
+  surf((u,v)=>{const p=add(add(base,sc(dir,u*.95)),sc(side,.1*sin(PI*u)*(v*2-1)));p[1]-=.4*u*u;return p},36,9,G,u=>.36+u*.16)}
+// buds
+[[.15,1.25,-.38],[-.3,1.2,.28]].forEach((c,b)=>{const ax=norm([c[0],1.6,c[2]]),[p1,p2]=basis(ax);
+  tube([c[0]*.2,.2,c[2]*.2],c,.025,G,.3,.45,14);
+  surf((u,v)=>{const a=u*PI,t=v*2*PI,r=.075*sin(a)*(1+.35*cos(a));return add(add(c,sc(ax,(1-cos(a))*.16)),add(sc(p1,r*cos(t)),sc(p2,r*sin(t))))},22,18,L,()=>.55+b*.05)});
+// wrapping paper cone with star print
+surf((u,v)=>{const th=u*2*PI,top=.32+.07*sin(th*7),y=-.95+v*(top+.95),r=(.17+(y+.95)/1.3*.92)*(1+.04*sin(th*7)*v);return[r*cos(th),y,r*sin(th)]},
+  240,66,(i,j)=>((i*5+j*3)%29===0&&j>2&&j<64)?S:W,(u,v)=>.1+v*.2);
+// ribbon ring, bow and tails
+surf((u,v)=>{const a=u*2*PI,b=v*2*PI,r=.2+.045*cos(b);return[r*cos(a),-.95+.045*sin(b),r*sin(a)]},60,10,R,()=>.3);
+[-1,1].forEach(sd=>{surf((u,v)=>{const a=u*2*PI,b=v*2*PI,cx=sd*.15,rx=.13+.03*cos(b),ry=.07+.03*cos(b);return[cx+rx*cos(a),-.92+ry*sin(a),-.23+.03*sin(b)]},44,8,R,()=>.32);
+  tube([sd*.02,-.97,-.24],[sd*.14,-1.38,-.32],.022,R,.33,.36,14)});
+LILIES.forEach(([c,n,Lp],i)=>lily(c,n,Lp,i));
+const N=P.length/9,PD=new Float32Array(P);
+
+/* ---------- ASCII renderer ---------- */
+const COLS=96,ROWS=66,CX=COLS/2,CY=ROWS/2+1,D=6,K=168,ASP=.6,YOFF=.2,TILT=-.45;
+const RAMP=".,-~:;=!*#$@";
+const PAL=[["#2f55c8","#5486f5","#8fb8ff","#c4dbff"],["#1c2d72","#2a4299","#3c5cc2","#5d7ee0"],["#a08a52","#e8c97a","#ffe6a1","#fff4cf"],["#1d5a4c","#2c886d","#5bbf9f","#9fe3c8"],["#c9963a","#ffd27a","#fff0c2","#fff8e0"],["#7b96d6","#b6cbf5","#e6eeff","#ffffff"],["#152f86","#2346b8","#3a64dc","#5c86f2"]];
+document.head.insertAdjacentHTML('beforeend','<style>'+PAL.map((p,m)=>p.map((c,l)=>`.m${m}${l}{color:${c}}`).join('')).join('')+'.m20,.m21,.m22,.m23{text-shadow:0 0 6px rgba(255,220,140,.6)}</style>');
+const zb=new Float32Array(COLS*ROWS),lb=new Float32Array(COLS*ROWS),mb=new Uint8Array(COLS*ROWS);
+const LV=norm([-.4,.45,-.8]);
+let A=.6,vel=0,dragging=false,lastX=0,prog=0,t0=0,running=false;
+function render(){
+  zb.fill(0);const ca=cos(A),sa=sin(A),ct=cos(TILT),st=sin(TILT);
+  for(let k=0;k<N;k++){const o=k*9;if(PD[o+7]>prog)continue;
+    const x=PD[o],y=PD[o+1]+YOFF,z=PD[o+2],x1=x*ca+z*sa,z1=-x*sa+z*ca,y2=y*ct-z1*st,z2=y*st+z1*ct,ooz=1/(z2+D);
+    const xp=(CX+K*ooz*x1)|0,yp=(CY-K*ooz*y2*ASP)|0;if(xp<0||yp<0||xp>=COLS||yp>=ROWS)continue;
+    const id=yp*COLS+xp;if(ooz<=zb[id])continue;
+    let l=PD[o+8];
+    if(l<0){const nx0=PD[o+3],ny0=PD[o+4],nz0=PD[o+5];let nx=nx0*ca+nz0*sa,nz1=-nx0*sa+nz0*ca,ny=ny0*ct-nz1*st,nz=ny0*st+nz1*ct;
+      if(nx*x1+ny*y2+nz*(z2+D)>0){nx=-nx;ny=-ny;nz=-nz}
+      l=.16+.84*max(0,nx*LV[0]+ny*LV[1]+nz*LV[2])}
+    zb[id]=ooz;lb[id]=l;mb[id]=PD[o+6]}
+  for(let id=0;id<COLS*ROWS;id++){const z=zb[id];if(!z)continue;const c=id%COLS;
+    const nb=[c>0?zb[id-1]:0,c<COLS-1?zb[id+1]:0,id>=COLS?zb[id-COLS]:0,id<COLS*(ROWS-1)?zb[id+COLS]:0];
+    if(nb.some(q=>q-z>.004))lb[id]*=.35}
+  let out='';
+  for(let r=0;r<ROWS;r++){let cur='',run='',line='';
+    for(let c=0;c<COLS;c++){const id=r*COLS+c;let cls='',ch=' ';
+      if(zb[id]>0){const l=lb[id],m=mb[id];ch=m===S?'*':RAMP[min(11,(l*12)|0)];cls='m'+m+(l<.3?0:l<.55?1:l<.8?2:3)}
+      if(cls!==cur){line+=cur?`<i class="${cur}">${run}</i>`:run;cur=cls;run=''}run+=ch}
+    line+=cur?`<i class="${cur}">${run}</i>`:run;out+=line.replace(/\s+$/,'')+'\n'}
+  $('bq').innerHTML=out;
+}
+let lastT=0;
+function loop(t){if(!running)return;const dt=min(50,t-(lastT||t));lastT=t;
+  prog=reduce?1:min(1,(t-t0)/5200);const e=prog<1?1-Math.pow(1-prog,2):1;prog=e;
+  if(!dragging){A+=vel;vel*=.94;if(!reduce)A+=dt*.00045}
+  render();requestAnimationFrame(loop)}
+const bq=$('bq');
+bq.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;vel=0;bq.setPointerCapture(e.pointerId)});
+bq.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX;lastX=e.clientX;A+=dx*.012;vel=dx*.012});
+['pointerup','pointercancel'].forEach(ev=>bq.addEventListener(ev,()=>{dragging=false}));
+bq.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')A-=.2;if(e.key==='ArrowRight')A+=.2});bq.tabIndex=0;
+
+/* ---------- night sky ---------- */
+const cv=$('sky'),ctx=cv.getContext('2d');let stars=[],shoot=null,sparks=[],dpr=1;
+function size(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
+  stars=Array.from({length:Math.round(innerWidth*innerHeight/5200)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.3+.3,p:Math.random()*6.3,s:Math.random()*1.5+.5,b:Math.random()<.18}))}
+const sizer=new ResizeObserver(size);sizer.observe(document.body);size();
+function star4(x,y,r,a){ctx.globalAlpha=a;ctx.beginPath();for(let i=0;i<8;i++){const ang=i*PI/4,rr=i%2?r*.28:r;ctx.lineTo(x+cos(ang)*rr,y+sin(ang)*rr)}ctx.fill()}
+function frame(t){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,innerWidth,innerHeight);
+  for(const s of stars){const a=.35+.65*abs(sin(t/1000*s.s+s.p));ctx.fillStyle=s.b?'#bcd3ff':'#fff';
+    if(s.r>1.3)star4(s.x,s.y,s.r*2.4,a);else{ctx.globalAlpha=a;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill()}}
+  if(!shoot&&!reduce&&Math.random()<.004)shoot={x:Math.random()*innerWidth*.7,y:Math.random()*innerHeight*.35,vx:7+Math.random()*4,vy:2.5+Math.random()*2,life:1};
+  if(shoot){const s=shoot;s.x+=s.vx;s.y+=s.vy;s.life-=.012;
+    const g=ctx.createLinearGradient(s.x,s.y,s.x-s.vx*14,s.y-s.vy*14);g.addColorStop(0,'rgba(255,240,200,.95)');g.addColorStop(1,'rgba(140,180,255,0)');
+    ctx.globalAlpha=max(s.life,0);ctx.strokeStyle=g;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-s.vx*14,s.y-s.vy*14);ctx.stroke();
+    ctx.fillStyle='#fff6d8';star4(s.x,s.y,5,max(s.life,0));if(s.life<=0||s.x>innerWidth+50)shoot=null}
+  sparks=sparks.filter(p=>(p.life-=.02)>0);
+  for(const p of sparks){p.x+=p.vx;p.y+=p.vy;p.vy+=.03;ctx.fillStyle=p.c;star4(p.x,p.y,p.r,p.life)}
+  ctx.globalAlpha=1;requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+function burst(x,y,n=14){for(let i=0;i<n;i++){const a=Math.random()*6.3,v=Math.random()*2.6+.8;sparks.push({x,y,vx:cos(a)*v,vy:sin(a)*v-1,r:Math.random()*3+2,life:1,c:['#ffe6a1','#9fc2ff','#ffffff'][i%3]})}}
+let toastT;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
+addEventListener('pointerdown',e=>{
+  if(e.target.closest('button,#bq,#credits,#intro'))return;
+  if(shoot&&Math.hypot(e.clientX-shoot.x,e.clientY-shoot.y)<60){burst(shoot.x,shoot.y,30);shoot=null;toast('You caught a shooting star. Make a wish ✦');return}
+  burst(e.clientX,e.clientY);
+});
+
+/* ---------- intro: the export ---------- */
+const log=$('log');
+async function type(html,speed=16){const tmp=document.createElement('div');tmp.innerHTML=html;const txt=tmp.textContent;
+  const line=document.createElement('span');log.appendChild(line);
+  if(reduce){line.innerHTML=html;log.append('\n');return}
+  for(let i=1;i<=txt.length;i++){line.textContent=txt.slice(0,i);await sleep(speed)}line.innerHTML=html;log.append('\n')}
+async function intro(){
+  await sleep(400);
+  await type('> open project   <em>for_rayya.prproj</em>');
+  await type('> import lilies (blue) ........ <b>ok</b>');
+  await type('> import stars ................ <b>ok</b>');
+  await type('> colour grade: <em>her favourite blue</em> <b>ok</b>');
+  const bar=document.createElement('span');log.appendChild(bar);
+  for(let p=0;p<=100;p+=reduce?100:2){const n=Math.round(p/5);bar.innerHTML=`> render [${'#'.repeat(n)}${'-'.repeat(20-n)}] ${p}%`;await sleep(p>60&&p<80?90:40)}
+  log.append('\n');
+  await type('> export complete <b>✓</b> no crashes!');
+  $('play').classList.add('show');
+}
+intro();
+
+/* ---------- play ---------- */
+let tcStart=0,timers=[];
+function tc(){const f=Math.floor((performance.now()-tcStart)/1000*24),p=n=>String(n).padStart(2,'0');
+  $('tc').textContent=`${p(Math.floor(f/86400))}:${p(Math.floor(f/1440)%60)}:${p(Math.floor(f/24)%60)}:${p(f%24)}`;requestAnimationFrame(tc)}
+function start(){
+  timers.forEach(clearTimeout);['ttl','sub','hint','rollBtn'].forEach(id=>$(id).classList.remove('show'));
+  t0=performance.now();A=.6;vel=0;if(!running){running=true;lastT=0;requestAnimationFrame(loop)}
+  timers=[[ 'ttl',4600],['sub',5300],['hint',6200],['rollBtn',7400]].map(([id,ms])=>setTimeout(()=>$(id).classList.add('show'),reduce?0:ms));
+}
+$('play').addEventListener('click',()=>{$('intro').classList.add('gone');$('stage').classList.add('on');tcStart=performance.now();tc();start()});
+
+/* ---------- finale ---------- */
+let finT;
+$('rollBtn').addEventListener('click',()=>{
+  const c=$('credits'),roll=$('roll');roll.style.animation='none';void roll.offsetWidth;roll.style.animation='';
+  $('final').classList.remove('show');c.classList.add('show');clearTimeout(finT);
+  finT=setTimeout(()=>{$('final').classList.add('show');for(let i=0;i<5;i++)setTimeout(()=>burst(innerWidth*(.2+Math.random()*.6),innerHeight*(.25+Math.random()*.3),24),i*300)},reduce?300:900);
+});
+$('back').addEventListener('click',()=>$('credits').classList.remove('show'));
+$('again').addEventListener('click',()=>{$('credits').classList.remove('show');setTimeout(start,500)});
+}
+</script>
+</body>
+</html>
