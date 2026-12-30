@@ -272,5 +272,14 @@ $('back').addEventListener('click',()=>$('credits').classList.remove('show'));
 $('again').addEventListener('click',()=>{$('credits').classList.remove('show');setTimeout(start,500)});
 }
 </script>
+<style>
+/* our two signatures, small in the bottom corner */
+body{position:relative}
+.marks{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:12px;opacity:.6;pointer-events:none}
+.marks img{display:block;width:auto;height:38px}
+.marks img+img{height:30px}
+@media (min-width:1420px){.marks{position:fixed;right:22px;bottom:18px}.marks img{height:46px}.marks img+img{height:36px}}
+</style>
+<div class="marks"><img src="marks/ray.png" alt="Ray"><img src="marks/hilms.png" alt="Hilms"></div>
 </body>
 </html>

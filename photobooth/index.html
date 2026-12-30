@@ -1030,5 +1030,14 @@ if(joinId&&/^[a-z0-9]{4,12}$/.test(joinId))join();else show('vHome');
 if(location.hostname==='localhost')window.__pb={pos:()=>({me:myPos,them:theirPos,canMove,shot:shotPos[0]||null,theirShot:theirShotPos[0]||null}),placePair,scene,mkC,deco:()=>({strokes:strokes.length,pts:strokes.reduce((a,s)=>a+s.p.length,0),stickers:stickers.map(k=>k.k+'@'+k.x.toFixed(2)),frame,filter,cap:document.getElementById('cap').value}),st:()=>({lastWait,segReady,segFailed,hasMask,otherHasMask,lastMaskT,bg,rA:!!document.getElementById('rA').srcObject})};
 }
 </script>
+<style>
+/* our two signatures, small in the bottom corner */
+body{position:relative;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.marks{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;gap:12px;opacity:.6;pointer-events:none}
+.marks img{display:block;width:auto;height:38px}
+.marks img+img{height:30px}
+@media (min-width:1420px){.marks{position:fixed;right:22px;bottom:18px}.marks img{height:46px}.marks img+img{height:36px}}
+</style>
+<div class="marks"><img src="../marks/ray.png" alt="Ray"><img src="../marks/hilms.png" alt="Hilms"></div>
 </body>
 </html>
