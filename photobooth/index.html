@@ -40,6 +40,7 @@ button{cursor:pointer;touch-action:manipulation}
 .screen{position:relative;aspect-ratio:4/3;border-radius:14px;background:#02040c;border:6px solid #1b1f2e;box-shadow:0 0 0 2px #3a4466,inset 0 0 30px rgba(0,0,0,.8);overflow:hidden}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;background:#050a1c}
 .hid{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.soundBar{position:absolute;left:50%;top:12px;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:999px;border:1px solid #ffd98a;background:rgba(10,18,50,.85);color:#ffe6a1;font-weight:600;z-index:3}
 .wait{position:absolute;right:10px;bottom:10px;padding:4px 11px;border-radius:999px;background:rgba(5,10,30,.65);font-size:13px;color:#cfdbff}
 .vids{display:none}
 .vids.two{grid-template-columns:1fr 1fr}
@@ -68,7 +69,9 @@ button{cursor:pointer;touch-action:manipulation}
     <div class="rod"></div><div class="curtain l"></div><div class="curtain r"></div>
     <div class="screen" id="screen">
       <canvas id="view" width="1080" height="810"></canvas>
-      <video id="vB" class="hid" playsinline autoplay></video>
+      <video id="vB" class="hid" playsinline autoplay muted></video>
+      <audio id="rA" autoplay playsinline></audio>
+      <button class="soundBar" id="soundBar" hidden>Tap here to hear them</button>
       <span class="wait" id="emptyB" hidden>Waiting for the other person…</span>
       <div class="idle" id="idle"><b>step inside ✦</b><span>Pick how you want to shoot below</span></div>
       <span id="shotN" hidden>1 / 4</span>
@@ -126,6 +129,7 @@ button{cursor:pointer;touch-action:manipulation}
       <button class="btn" id="bMic">Mute mic</button>
       <button class="btn" id="bSound" hidden>Tap for sound</button>
     </div>
+    <p class="note" id="micNote"></p>
   </section>
   <section class="card bgc" id="bgCard" hidden>
     <h3>Background <span id="bgState"></span></h3>
@@ -186,6 +190,7 @@ let mode='solo',role='host',peer=null,conn=null,call=null,local=null,running=fal
 let mine=[],theirs=[],ac=null;
 
 const views=['vHome','vRoom','vShoot','vResult'];
+function unlockAudio(){const a=document.getElementById('rA');try{a.srcObject=new MediaStream();const p=a.play();p&&p.catch(()=>{})}catch(e){}}
 function show(v){views.forEach(x=>$(x).hidden=x!==v);$('bgCard').hidden=!(v==='vRoom'||v==='vShoot');document.querySelector('.wrap').hidden=v==='vResult';document.querySelector('.plate').hidden=v==='vResult';if(v==='vResult')scrollTo(0,0)}
 const say=(id,t,bad)=>{const e=$(id);e.textContent=t;e.classList.toggle('bad',!!bad)};
 
@@ -221,7 +226,7 @@ $('bSolo').addEventListener('click',async()=>{
 /* ---------- together: host ---------- */
 const code=()=>Math.random().toString(36).slice(2,8);
 $('bTogether').addEventListener('click',async()=>{
-  audio();mode='together';role='host';
+  audio();unlockAudio();mode='together';role='host';
   try{await camera(true)}catch(e){camError(e);return}
   twoUp();show('vRoom');say('roomStatus','Opening the booth…');
   if(!window.Peer){say('roomStatus','Could not load the connection library. Check your internet and reload.',true);return}
@@ -247,7 +252,7 @@ async function join(){
   $('vHome').querySelector('p').textContent='Someone is waiting for you in the photobooth. Tap below to turn on your camera and step in.';
   const row=$('vHome').querySelector('.row');row.innerHTML='<button class="btn big main" id="bJoin"><b>Step inside</b><span>Turns on your camera and mic</span></button>';
   $('bJoin').addEventListener('click',async()=>{
-    audio();
+    audio();unlockAudio();
     try{await camera(true)}catch(e){camError(e);return}
     twoUp();show('vShoot');$('bGo').disabled=true;say('shootStatus','Connecting to the booth…');
     if(!window.Peer){say('shootStatus','Could not load the connection library. Check your internet and reload.',true);return}
@@ -271,9 +276,22 @@ function setConn(c){
 }
 let remoteOk=false;
 function gotRemote(s){
-  const v=$('vB');v.srcObject=s;$('emptyB').hidden=true;remoteOk=true;
-  v.muted=false;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{});$('bSound').hidden=false});
+  const v=$('vB');v.srcObject=new MediaStream(s.getVideoTracks());v.play().catch(()=>{});$('emptyB').hidden=true;remoteOk=true;
+  const at=s.getAudioTracks();
+  if(at.length){$('rA').srcObject=new MediaStream(at);playSound()}
+  s.addEventListener&&s.addEventListener('addtrack',e=>{if(e.track.kind==='audio'){$('rA').srcObject=new MediaStream([e.track]);playSound()}});
   if(conn&&conn.open)ready();
+}
+function playSound(){const a=$('rA');a.muted=false;a.volume=1;const p=a.play();if(p)p.then(()=>{$('soundBar').hidden=true}).catch(()=>{$('soundBar').hidden=false})}
+const micOn=()=>{const t=local&&local.getAudioTracks()[0];return!!(t&&t.enabled&&t.readyState==='live')};
+let theirMicOn=true;
+function theirMic(on){theirMicOn=!!on;micNote()}
+function micNote(){
+  const mine=micOn(),n=[];
+  if(local&&!local.getAudioTracks().length)n.push('Your mic isn\u2019t on. Allow the microphone for this site, then reload.');
+  else if(!mine)n.push('Your mic is muted.');
+  if(!theirMicOn)n.push('Their mic is off, so you won\u2019t hear them.');
+  $('micNote').textContent=n.join(' ');
 }
 function watchCall(c){
   const pc=c.peerConnection;if(!pc)return;
@@ -283,17 +301,19 @@ function watchCall(c){
   });
 }
 function ready(){
-  connected=true;if(role==='host')send({t:'bg',id:bg});show('vShoot');$('bGo').disabled=false;$('callCtl').hidden=false;
-  say('shootStatus','You\u2019re both in! Either of you can tap START, and the countdown runs on both phones.');
+  connected=true;if(role==='host'||segFailed)send({t:'bg',id:bg,fail:segFailed?1:0});send({t:'mic',on:micOn()});show('vShoot');$('bGo').disabled=false;$('callCtl').hidden=false;
+  say('shootStatus','You\u2019re both in! Either of you can tap START, and the countdown runs on both phones.');micNote();
 }
-addEventListener('pointerdown',()=>{const v=$('vB');if(remoteOk&&v.muted){v.muted=false;v.play().then(()=>$('bSound').hidden=true).catch(()=>{v.muted=true})}},true);
-$('bSound').addEventListener('click',()=>{const v=$('vB');v.muted=false;v.play().catch(()=>{});$('bSound').hidden=true});
-$('bMic').addEventListener('click',()=>{const t=local&&local.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;$('bMic').textContent=t.enabled?'Mute mic':'Unmute mic'});
+addEventListener('pointerdown',()=>{if(remoteOk&&$('rA').srcObject&&$('rA').paused)playSound()},true);
+$('soundBar').addEventListener('click',playSound);
+$('bSound').addEventListener('click',playSound);
+$('bMic').addEventListener('click',()=>{const t=local&&local.getAudioTracks()[0];if(!t){micNote();return}t.enabled=!t.enabled;$('bMic').textContent=t.enabled?'Mute mic':'Unmute mic';send({t:'mic',on:t.enabled});micNote()});
 const send=m=>{try{conn&&conn.open&&conn.send(m)}catch(e){}};
 function onMsg(m){
   if(!m||typeof m!=='object')return;
   if(m.t==='start')session(false);
-  if(m.t==='bg'&&BGS.some(b=>b.id===m.id)){bg=segFailed?'none':m.id;if(bg!=='none')loadSeg();markBg()}
+  if(m.t==='bg'&&BGS.some(b=>b.id===m.id)){if(m.fail){otherFailed=true;bgState('their device can\u2019t remove backgrounds, so you\u2019re both in your real rooms')}bg=segFailed||otherFailed?'none':m.id;if(bg!=='none')loadSeg();markBg()}
+  if(m.t==='mic')theirMic(m.on);
   if(m.t==='shot'&&Number.isInteger(m.i)&&m.i>=0&&m.i<4&&typeof m.img==='string'&&m.img.startsWith('data:image/jpeg'))theirs[m.i]=m.img;
 }
 
@@ -353,23 +373,53 @@ $('bgs').innerHTML=BGS.map(b=>`<button class="chip" data-b="${b.id}" aria-presse
 function markBg(){$('bgs').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.b===bg));
   $('bgNote').textContent=mode==='together'&&bg!=='none'?'You\u2019re both cut out and placed in the same scene: the host a bit to the left, the guest a bit to the right, so you can lean in together. Changing it changes it for both of you.':''}
 $('bgs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;
-  if(segFailed&&b.dataset.b!=='none'){$('bgState').textContent='· not available on this device';return}
+  if((segFailed||otherFailed)&&b.dataset.b!=='none'){bgState(segFailed?'not available on this device':'not available on their device');return}
   bg=b.dataset.b;if(bg!=='none')loadSeg();markBg();send({t:'bg',id:bg})});
 const bgState=t=>$('bgState').textContent=t?'· '+t:'';
-function loadSeg(){
-  if(seg||segFailed)return;bgState('loading…');
-  const sc=document.createElement('script');sc.src='seg/selfie_segmentation.js';
-  sc.onload=async()=>{try{
-    seg=new SelfieSegmentation({locateFile:f=>'seg/'+f});
-    seg.setOptions({modelSelection:1,selfieMode:false});
-    seg.onResults(r=>onMask(r.segmentationMask));
-    await seg.initialize();segReady=true;bgState('')}catch(e){segFail()}};
-  sc.onerror=segFail;document.head.append(sc);
+let segLoading=false,lastTs=0,segT0=0,lastMaskT=0,ema=null,mC=null,mD=null,otherFailed=false;
+const MODELS=['https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite','seg/selfie.tflite'];
+async function loadSeg(){
+  if(seg||segFailed||segLoading)return;segLoading=true;bgState('loading…');
+  try{
+    const {FilesetResolver,ImageSegmenter}=await import('./seg2/vision_bundle.mjs');
+    const fs=await FilesetResolver.forVisionTasks(new URL('seg2/wasm',location.href).href);
+    let made=null;
+    for(const model of MODELS){for(const delegate of ['GPU','CPU']){
+      try{made=await ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:model,delegate},runningMode:'VIDEO',outputCategoryMask:false,outputConfidenceMasks:true});break}catch(e){}
+    }if(made)break}
+    if(!made)throw new Error('no model');
+    seg=made;segReady=true;segT0=performance.now();bgState('');
+  }catch(e){segFail()}
+  segLoading=false;
 }
-function segFail(){segFailed=true;segReady=false;bg='none';markBg();bgState('not available on this device, showing the real room')}
+function segFail(){
+  segFailed=true;segReady=false;bg='none';markBg();
+  bgState('your device can\u2019t remove backgrounds, so it\u2019s showing the real room');
+  send({t:'bg',id:'none',fail:1});
+}
+// confidence (0..1 per pixel) -> soft alpha mask; a little temporal smoothing stops flicker
+function buildMask(f,w,h){
+  if(!mC||mC.width!==w||mC.height!==h){mC=mkC(w,h);mD=mC.getContext('2d').createImageData(w,h);ema=new Float32Array(w*h)}
+  const a=mD.data;
+  for(let i=0;i<f.length;i++){
+    const e=ema[i]=ema[i]*.4+f[i]*.6;
+    let t=(e-.35)/.4;t=t<0?0:t>1?1:t;
+    const j=i*4;a[j]=a[j+1]=a[j+2]=255;a[j+3]=t*t*(3-2*t)*255;
+  }
+  mC.getContext('2d').putImageData(mD,0,0);
+  lastMaskT=performance.now();onMask(mC);
+}
+function runSeg(){
+  const ts=Math.max(performance.now(),lastTs+1);lastTs=ts;
+  si.drawImage(crop,0,0);
+  try{
+    seg.segmentForVideo(segIn,ts,r=>{const m=r&&r.confidenceMasks&&r.confidenceMasks[0];if(m)buildMask(m.getAsFloat32Array(),m.width,m.height)});
+  }catch(e){segFail();return}
+  if(!lastMaskT&&performance.now()-segT0>6000)segFail(); // never produced a mask: give up cleanly
+}
 const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const OFF=.2; // how far each person sits from the centre, as a share of the scene width
-let segIn,si,selfP,sp,packed,pk,tmp,tc,rP,rMask,view,vc,hasMask=false;
+let segIn,si,selfP,sp,packed,pk,tmp,tc,rP,rMask,view,vc,hasMask=false,otherHasMask=false;
 async function startPipe(){
   if(crop)return;
   const T=mode==='together',W=T?800:1080,H=T?600:810;
@@ -378,7 +428,7 @@ async function startPipe(){
   view=$('view');vc=view.getContext('2d');
   rawV=document.createElement('video');rawV.muted=true;rawV.playsInline=true;rawV.setAttribute('playsinline','');rawV.srcObject=local;await rawV.play().catch(()=>{});
   if(T){
-    packed=mkC(W*2,H);pk=packed.getContext('2d');rP=mkC(W,H);rMask=mkC(W/4,H/4);
+    packed=mkC(W*2,H);pk=packed.getContext('2d');rP=mkC(W,H);rMask=mkC(W/2,H/2);
     const vs=packed.captureStream(30);
     sendStream=new MediaStream([...vs.getVideoTracks(),...local.getAudioTracks()]);
   }
@@ -392,14 +442,14 @@ function drawCrop(){
 // person on transparent + (in together mode) a packed frame: [camera | white-on-black mask]
 function onMask(mask){
   const W=crop.width,H=crop.height;
-  sp.save();sp.globalCompositeOperation='copy';try{sp.filter='blur(2px)'}catch(e){}sp.drawImage(mask,0,0,W,H);sp.restore();
+  sp.save();sp.imageSmoothingQuality='high';sp.globalCompositeOperation='copy';sp.drawImage(mask,0,0,W,H);sp.restore();
   sp.globalCompositeOperation='source-in';sp.drawImage(segIn,0,0);sp.globalCompositeOperation='source-over';
   if(packed){
-    tc.save();tc.globalCompositeOperation='copy';try{tc.filter='blur(2px)'}catch(e){}tc.drawImage(mask,0,0,W,H);tc.restore();
+    tc.save();tc.imageSmoothingQuality='high';tc.globalCompositeOperation='copy';tc.drawImage(mask,0,0,W,H);tc.restore();
     tc.globalCompositeOperation='source-in';tc.fillStyle='#fff';tc.fillRect(0,0,W,H);tc.globalCompositeOperation='source-over';
     pk.drawImage(segIn,0,0);pk.fillStyle='#000';pk.fillRect(W,0,W,H);pk.drawImage(tmp,W,0);
   }
-  hasMask=true;busy=false;
+  hasMask=true;
 }
 function noMask(){
   const W=crop.width,H=crop.height;
@@ -412,19 +462,21 @@ function unpack(src,sw,sh,outC,maskC){
   const W=outC.width,H=outC.height,half=sw/2,mw=maskC.width,mh=maskC.height,m=maskC.getContext('2d',{willReadFrequently:true});
   m.drawImage(src,half,0,half,sh,0,0,mw,mh);
   const d=m.getImageData(0,0,mw,mh),a=d.data;
-  for(let i=0;i<a.length;i+=4){a[i+3]=a[i];a[i]=a[i+1]=a[i+2]=255}
+  let full=0;
+  for(let i=0;i<a.length;i+=4){const v=a[i];if(v>245)full++;a[i+3]=v;a[i]=a[i+1]=a[i+2]=255}
   m.putImageData(d,0,0);
-  const o=outC.getContext('2d');o.save();o.globalCompositeOperation='copy';o.drawImage(maskC,0,0,W,H);
+  const o=outC.getContext('2d');o.save();o.imageSmoothingQuality='high';o.globalCompositeOperation='copy';o.drawImage(maskC,0,0,W,H);
   o.globalCompositeOperation='source-in';o.drawImage(src,0,0,half,sh,0,0,W,H);o.restore();
+  return full/(a.length/4)<.92; // true when it is a real cutout, not a plain white "no mask"
 }
 // each person as they are: host a little left, guest a little right
 function placePair(x,A,am,B,bm){const W=1080,H=810;if(A)x.drawImage(A,-OFF*W,0,W,H);if(B)x.drawImage(B,OFF*W,0,W,H)}
 // one shared scene: host a little left, guest a little right, overlapping in the middle
-function renderTogether(x,hostL,guestL,sceneId,hm,gm){
+function renderTogether(x,hostL,guestL,sceneId,merged){
   const W=1080,H=810;
-  if(sceneId!=='none'){
+  if(sceneId!=='none'&&merged){
     x.drawImage(scene(sceneId),0,0,W,H);
-    placePair(x,hostL,hm,guestL,gm);
+    placePair(x,hostL,null,guestL,null);
   }else{
     x.fillStyle='#050a1c';x.fillRect(0,0,W,H);
     const sl=(L,dx)=>{if(!L)return;const lw=L.width,lh=L.height;x.drawImage(L,lw/4,0,lw/2,lh,dx,0,W/2,H)};
@@ -438,13 +490,13 @@ function renderSolo(x){
 function loop(){
   if(drawCrop()){
     if(bg!=='none'&&segReady){
-      if(!busy){busy=true;si.drawImage(crop,0,0);seg.send({image:segIn}).then(()=>{busy=false}).catch(()=>{busy=false;segFail()})}
+      runSeg();
     }else noMask();
   }
   if(mode==='together'){
     const v=$('vB');let other=null;
-    if(remoteOk&&v.videoWidth){unpack(v,v.videoWidth,v.videoHeight,rP,rMask);other=rP}
-    renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg);
+    if(remoteOk&&v.videoWidth){otherHasMask=unpack(v,v.videoWidth,v.videoHeight,rP,rMask);other=rP}
+    renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg,hasMask&&otherHasMask);
   }else renderSolo(vc);
   requestAnimationFrame(loop);
 }
@@ -504,9 +556,9 @@ async function buildResult(){
   if(mode==='together'){
     imgs=a.map((m,i)=>{
       const hostI=role==='host'?m:b[i],guestI=role==='host'?b[i]:m;
-      const toLayer=I=>{if(!I)return[null,null];const L=mkC(I.width/2,I.height);unpack(I,I.width,I.height,L,mkC(I.width/4,I.height/2));return[L,null]};
+      const toLayer=I=>{if(!I)return[null,false];const L=mkC(I.width/2,I.height);return[L,unpack(I,I.width,I.height,L,mkC(I.width/2,I.height))]};
       const sb=shotBg[i]||bg,[hL,hM]=toLayer(hostI),[gL,gM]=toLayer(guestI);
-      const c=mkC(1080,810);renderTogether(c.getContext('2d'),hL,gL,sb,sb==='none'?null:hM,sb==='none'?null:gM);return[c];
+      const c=mkC(1080,810);renderTogether(c.getContext('2d'),hL,gL,sb,hM&&gM);return[c];
     });
   }else imgs=a.map(m=>[m]);
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
@@ -564,7 +616,7 @@ $('bShareImg').addEventListener('click',()=>{if(!stripBlob)return;const f=new Fi
 $('bAgain').addEventListener('click',()=>{show('vShoot');say('shootStatus',mode==='together'?(connected?'Either of you can tap START again.':'Reconnecting… ask them to reload if this takes long.'):'Tap START for another strip.')});
 
 if(joinId&&/^[a-z0-9]{4,12}$/.test(joinId))join();else show('vHome');
-if(location.hostname==='localhost')window.__pb={placePair,scene,mkC};
+if(location.hostname==='localhost')window.__pb={placePair,scene,mkC,st:()=>({segReady,segFailed,hasMask,otherHasMask,lastMaskT,bg,rA:!!document.getElementById('rA').srcObject})};
 }
 </script>
 </body>
