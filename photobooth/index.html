@@ -299,18 +299,18 @@ function onMsg(m){
 
 /* ---------- virtual backgrounds ---------- */
 const SW=1080,SH=810;
-const BGS=[{id:'curtain',name:'Blue curtain'},{id:'stars',name:'Starry night'},{id:'lilies',name:'Lilies'},{id:'studio',name:'Soft studio'},{id:'none',name:'Real room'}];
+const BGS=[{id:'curtain',name:'Blue curtain'},{id:'red',name:'Red curtain'},{id:'stars',name:'Starry night'},{id:'lilies',name:'Lilies'},{id:'pink',name:'Pastel pink'},{id:'sunset',name:'Sunset'},{id:'garden',name:'Garden'},{id:'checker',name:'Retro checker'},{id:'studio',name:'Soft studio'},{id:'none',name:'Real room'}];
 let bg='curtain',scenes={},seg=null,segReady=false,segFailed=false,busy=false;
 let out=null,oc,crop,cc,pl,pc,rawV,sendStream=null;
 function scene(id){
   if(scenes[id])return scenes[id];
   const c=document.createElement('canvas');c.width=SW;c.height=SH;const x=c.getContext('2d');
   let sd=11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
-  if(id==='curtain'){
-    for(let px=0;px<SW;px+=2){const f=Math.sin(px/SW*Math.PI*22)*.5+.5,g=Math.sin(px/SW*Math.PI*5+1)*.5+.5;x.fillStyle=`hsl(223,70%,${(9+22*f+9*g).toFixed(1)}%)`;x.fillRect(px,0,2,SH)}
+  if(id==='curtain'||id==='red'){const hu=id==='red'?352:223,sa=id==='red'?68:70;
+    for(let px=0;px<SW;px+=2){const f=Math.sin(px/SW*Math.PI*22)*.5+.5,g=Math.sin(px/SW*Math.PI*5+1)*.5+.5;x.fillStyle=`hsl(${hu},${sa}%,${(9+22*f+9*g).toFixed(1)}%)`;x.fillRect(px,0,2,SH)}
     let v=x.createLinearGradient(0,0,0,SH);v.addColorStop(0,'rgba(0,0,25,.5)');v.addColorStop(.3,'rgba(0,0,0,0)');v.addColorStop(.75,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,25,.65)');x.fillStyle=v;x.fillRect(0,0,SW,SH);
     const r=x.createRadialGradient(SW/2,SH*.5,30,SW/2,SH*.5,SW*.62);r.addColorStop(0,'rgba(190,215,255,.32)');r.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=r;x.fillRect(0,0,SW,SH);
-    x.fillStyle='#10287a';x.fillRect(0,0,SW,58);for(let i=0;i<SW;i+=90){x.beginPath();x.arc(i+45,58,45,0,Math.PI);x.fill()}
+    x.fillStyle=id==='red'?'#5e0d18':'#10287a';x.fillRect(0,0,SW,58);for(let i=0;i<SW;i+=90){x.beginPath();x.arc(i+45,58,45,0,Math.PI);x.fill()}
     x.strokeStyle='#e0bd68';x.lineWidth=5;for(let i=0;i<SW;i+=90){x.beginPath();x.arc(i+45,58,45,0,Math.PI);x.stroke()}
     x.fillStyle='#e0bd68';x.fillRect(0,0,SW,7);
     for(let i=0;i<SW;i+=90){x.beginPath();x.arc(i+45,105,6,0,7);x.fill()}
@@ -324,6 +324,24 @@ function scene(id){
     let gr=x.createLinearGradient(0,0,0,SH);gr.addColorStop(0,'#c9dcff');gr.addColorStop(1,'#eef4ff');x.fillStyle=gr;x.fillRect(0,0,SW,SH);
     for(let i=0;i<18;i++){x.globalAlpha=.18+rnd()*.2;x.fillStyle='#ffffff';x.beginPath();x.arc(rnd()*SW,rnd()*SH,20+rnd()*60,0,7);x.fill()}
     x.globalAlpha=.9;for(let i=0;i<16;i++)lily(x,rnd()*SW,rnd()*SH,45+rnd()*70,rnd()*6);x.globalAlpha=1;
+  }else if(id==='pink'){
+    let gr=x.createLinearGradient(0,0,SW,SH);gr.addColorStop(0,'#ffc6d9');gr.addColorStop(.55,'#ffe0e9');gr.addColorStop(1,'#ffd6c2');x.fillStyle=gr;x.fillRect(0,0,SW,SH);
+    for(let i=0;i<26;i++){x.globalAlpha=.2+rnd()*.35;x.fillStyle='#fff';x.beginPath();x.arc(rnd()*SW,rnd()*SH,14+rnd()*70,0,7);x.fill()}
+    x.globalAlpha=.8;x.fillStyle='#fff6fa';for(let i=0;i<18;i++)star(x,rnd()*SW,rnd()*SH,5+rnd()*9);x.globalAlpha=1;
+  }else if(id==='sunset'){
+    let gr=x.createLinearGradient(0,0,0,SH);gr.addColorStop(0,'#3b2a6e');gr.addColorStop(.42,'#e2607a');gr.addColorStop(.7,'#ffb36b');gr.addColorStop(1,'#ffd9a0');x.fillStyle=gr;x.fillRect(0,0,SW,SH);
+    const sun=x.createRadialGradient(SW*.5,SH*.66,10,SW*.5,SH*.66,190);sun.addColorStop(0,'rgba(255,246,214,1)');sun.addColorStop(.35,'rgba(255,214,150,.9)');sun.addColorStop(1,'rgba(255,180,120,0)');x.fillStyle=sun;x.fillRect(0,0,SW,SH);
+    x.fillStyle='rgba(70,35,90,.55)';x.beginPath();x.moveTo(0,SH);for(let px=0;px<=SW;px+=20)x.lineTo(px,SH*.8+Math.sin(px/140)*22+Math.sin(px/53)*8);x.lineTo(SW,SH);x.fill();
+    x.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<5;i++){const cx=rnd()*SW,cy=SH*(.12+rnd()*.25);for(let k=0;k<4;k++){x.beginPath();x.ellipse(cx+k*34,cy+(k%2)*8,46,16,0,0,7);x.fill()}}
+  }else if(id==='garden'){
+    let gr=x.createLinearGradient(0,0,0,SH);gr.addColorStop(0,'#cfe9c6');gr.addColorStop(1,'#7fbf86');x.fillStyle=gr;x.fillRect(0,0,SW,SH);
+    const G=['#3f8f55','#5aa86a','#2f7445','#78bf7d','#94cf8f'];
+    for(let i=0;i<170;i++){x.save();x.translate(rnd()*SW,rnd()*SH);x.rotate(rnd()*6.3);x.fillStyle=G[i%5];x.globalAlpha=.75+rnd()*.25;x.beginPath();x.ellipse(0,0,14+rnd()*26,6+rnd()*9,0,0,7);x.fill();x.restore()}
+    x.globalAlpha=1;for(let i=0;i<34;i++){const cx=rnd()*SW,cy=rnd()*SH,r=6+rnd()*6;x.fillStyle=i%3?'#ffffff':'#ffe08a';for(let k=0;k<5;k++){const a=k*1.2566;x.beginPath();x.arc(cx+Math.cos(a)*r*.7,cy+Math.sin(a)*r*.7,r*.5,0,7);x.fill()}x.fillStyle='#f0b429';x.beginPath();x.arc(cx,cy,r*.35,0,7);x.fill()}
+  }else if(id==='checker'){
+    x.fillStyle='#f6e7c8';x.fillRect(0,0,SW,SH);const q=90;
+    for(let yy=0;yy<SH;yy+=q)for(let xx=0;xx<SW;xx+=q)if(((xx+yy)/q)%2===0){x.fillStyle='#d8553f';x.fillRect(xx,yy,q,q)}
+    const v=x.createRadialGradient(SW/2,SH/2,SW*.2,SW/2,SH/2,SW*.75);v.addColorStop(0,'rgba(255,245,225,.35)');v.addColorStop(1,'rgba(60,20,10,.35)');x.fillStyle=v;x.fillRect(0,0,SW,SH);
   }else{
     const r=x.createRadialGradient(SW/2,SH*.42,40,SW/2,SH*.5,SW*.75);r.addColorStop(0,'#6d97f5');r.addColorStop(.55,'#2d56c9');r.addColorStop(1,'#122a72');x.fillStyle=r;x.fillRect(0,0,SW,SH);
     const fl=x.createLinearGradient(0,SH*.72,0,SH);fl.addColorStop(0,'rgba(255,255,255,0)');fl.addColorStop(1,'rgba(190,210,255,.25)');x.fillStyle=fl;x.fillRect(0,SH*.72,SW,SH*.28);
@@ -390,6 +408,25 @@ function noMask(){
   hasMask=false;
 }
 // rebuild a person-with-transparency layer from a packed frame (live video or a still)
+// find the head in a mask: top of the head, its width and its centre (as fractions of the frame)
+function measure(a,w,h){
+  const row=y=>{let l=-1,r=-1;for(let x=0;x<w;x++)if(a[(y*w+x)*4+3]>128){if(l<0)l=x;r=x}return l<0?null:[l,r]};
+  let top=-1;for(let y=0;y<h;y++)if(row(y)){top=y;break}
+  if(top<0)return null;
+  let wm=0,cs=0,n=0;
+  for(let y=top;y<h;y++){const rr=row(y);if(!rr)continue;const ww=rr[1]-rr[0]+1;if(ww>wm)wm=ww;cs+=(rr[0]+rr[1])/2;n++;if(wm>2&&y-top>1.15*wm)break}
+  if(wm<3||wm>w*.8)return null;
+  return{hw:wm/w,cx:cs/n/w,ty:top/h};
+}
+const ease=(p,m,k=.18)=>!m?p:!p?m:{hw:p.hw+(m.hw-p.hw)*k,cx:p.cx+(m.cx-p.cx)*k,ty:p.ty+(m.ty-p.ty)*k};
+let selfM=null,otherM=null,mFrame=0,lm=null;
+function measureSelf(){
+  if(!hasMask||bg==='none')return selfM=null;
+  if(++mFrame%3)return;
+  lm=lm||mkC(100,75);const m=lm.getContext('2d',{willReadFrequently:true});
+  m.clearRect(0,0,100,75);m.drawImage(selfP,0,0,100,75);
+  selfM=ease(selfM,measure(m.getImageData(0,0,100,75).data,100,75));
+}
 function unpack(src,sw,sh,outC,maskC){
   const W=outC.width,H=outC.height,half=sw/2,mw=maskC.width,mh=maskC.height,m=maskC.getContext('2d',{willReadFrequently:true});
   m.drawImage(src,half,0,half,sh,0,0,mw,mh);
@@ -398,14 +435,28 @@ function unpack(src,sw,sh,outC,maskC){
   m.putImageData(d,0,0);
   const o=outC.getContext('2d');o.save();o.globalCompositeOperation='copy';o.drawImage(maskC,0,0,W,H);
   o.globalCompositeOperation='source-in';o.drawImage(src,0,0,half,sh,0,0,W,H);o.restore();
+  return measure(a,mw,mh);
+}
+// match the two people: enlarge the smaller head to the bigger one (never shrink, so no body gets cut
+// off above the bottom edge), centre each head on its spot and put both heads at the same height
+const TOP=.16;
+function placePair(x,A,am,B,bm){
+  const W=1080,H=810,items=[[A,am,.5-OFF],[B,bm,.5+OFF]].filter(i=>i[0]);
+  const T=Math.max(...items.map(i=>i[1]?i[1].hw:0));
+  const g=items.map(([L,m,slot])=>{
+    if(!m||!T)return{L,dx:(slot-.5)*W,dy:0,dw:W,dh:H,free:true};
+    const k=Math.min(2.2,Math.max(1,T/m.hw)),dw=W*k,dh=H*k;
+    return{L,m,k,dw,dh,dx:slot*W-m.cx*dw,minTop:H-dh+m.ty*dh};
+  });
+  const top=Math.max(TOP*H,...g.filter(i=>!i.free).map(i=>i.minTop));
+  for(const i of g){if(!i.free)i.dy=top-i.m.ty*i.dh;x.drawImage(i.L,i.dx,i.dy,i.dw,i.dh)}
 }
 // one shared scene: host a little left, guest a little right, overlapping in the middle
-function renderTogether(x,hostL,guestL,sceneId){
+function renderTogether(x,hostL,guestL,sceneId,hm,gm){
   const W=1080,H=810;
   if(sceneId!=='none'){
     x.drawImage(scene(sceneId),0,0,W,H);
-    if(hostL)x.drawImage(hostL,-OFF*W,0,W,H);
-    if(guestL)x.drawImage(guestL,OFF*W,0,W,H);
+    placePair(x,hostL,hm,guestL,gm);
   }else{
     x.fillStyle='#050a1c';x.fillRect(0,0,W,H);
     const sl=(L,dx)=>{if(!L)return;const lw=L.width,lh=L.height;x.drawImage(L,lw/4,0,lw/2,lh,dx,0,W/2,H)};
@@ -424,8 +475,9 @@ function loop(){
   }
   if(mode==='together'){
     const v=$('vB');let other=null;
-    if(remoteOk&&v.videoWidth){unpack(v,v.videoWidth,v.videoHeight,rP,rMask);other=rP}
-    renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg);
+    if(remoteOk&&v.videoWidth){otherM=bg==='none'?null:ease(otherM,unpack(v,v.videoWidth,v.videoHeight,rP,rMask));other=rP}
+    measureSelf();
+    renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg,role==='host'?selfM:otherM,role==='host'?otherM:selfM);
   }else renderSolo(vc);
   requestAnimationFrame(loop);
 }
@@ -460,7 +512,12 @@ const FRAMES=[
   {id:'white',name:'Clean white',sw:'#ffffff',bg:'#ffffff',ink:'#2357d6',sub:'#7d95d6',line:'#2357d6',st:['#2357d6','#4f7ff0']},
   {id:'night',name:'Starry night',sw:'#0b1438',bg:'#0b1438',ink:'#ffe6a1',sub:'#9fb3e8',stars:1,st:['#03061a','#14245e']},
   {id:'lily',name:'Lilies',sw:'#dce9ff',bg:'#dce9ff',ink:'#1d3f9e',sub:'#5b77c4',lilies:1,st:['#7fa6f2','#b9d0ff']},
-  {id:'sky',name:'Soft sky',sw:'linear-gradient(#8fb8ff,#e6f0ff)',bg:['#8fb8ff','#e9f2ff'],ink:'#1d3f9e',sub:'#47629f',st:['#1d3f9e','#5d86e6']}
+  {id:'sky',name:'Soft sky',sw:'linear-gradient(#8fb8ff,#e6f0ff)',bg:['#8fb8ff','#e9f2ff'],ink:'#1d3f9e',sub:'#47629f',st:['#1d3f9e','#5d86e6']},
+  {id:'black',name:'Classic black',sw:'#111111',bg:'#111111',ink:'#ffffff',sub:'#a3a3a3',st:['#2a2a2a','#0b0b0b']},
+  {id:'film',name:'Film',sw:'repeating-linear-gradient(90deg,#151515 0 6px,#e8e1d3 6px 9px)',bg:'#151515',ink:'#f3ecdf',sub:'#a89f90',film:1,st:['#3a332b','#120f0c']},
+  {id:'cream',name:'Cream',sw:'#f4ecdc',bg:'#f4ecdc',ink:'#5a4632',sub:'#9b8466',st:['#c9b38c','#e9dcc1']},
+  {id:'pink',name:'Pastel pink',sw:'#ffd3e0',bg:'#ffd9e4',ink:'#c2416e',sub:'#d9799b',hearts:1,st:['#ff9fbd','#ffd9e4']},
+  {id:'checker',name:'Retro checker',sw:'repeating-conic-gradient(#d8553f 0 25%,#f6e7c8 0 50%) 0 0/12px 12px',bg:'#f6e7c8',ink:'#b3261e',sub:'#7a4b2a',check:1,st:['#7a2416','#c2412f']}
 ];
 const LAYOUTS=[{id:'strip',name:'Classic strip'},{id:'grid',name:'2 × 2 grid'}];
 let frame='blue',layout='strip',imgs=[],saveAs='story';
@@ -480,8 +537,9 @@ async function buildResult(){
   if(mode==='together'){
     imgs=a.map((m,i)=>{
       const hostI=role==='host'?m:b[i],guestI=role==='host'?b[i]:m;
-      const toLayer=I=>{if(!I)return null;const L=mkC(I.width/2,I.height);unpack(I,I.width,I.height,L,mkC(I.width/4,I.height/2));return L};
-      const c=mkC(1080,810);renderTogether(c.getContext('2d'),toLayer(hostI),toLayer(guestI),shotBg[i]||bg);return[c];
+      const toLayer=I=>{if(!I)return[null,null];const L=mkC(I.width/2,I.height),mm=unpack(I,I.width,I.height,L,mkC(I.width/4,I.height/2));return[L,mm]};
+      const sb=shotBg[i]||bg,[hL,hM]=toLayer(hostI),[gL,gM]=toLayer(guestI);
+      const c=mkC(1080,810);renderTogether(c.getContext('2d'),hL,gL,sb,sb==='none'?null:hM,sb==='none'?null:gM);return[c];
     });
   }else imgs=a.map(m=>[m]);
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
@@ -500,6 +558,9 @@ async function draw(){
   let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
   if(F.stars){x.fillStyle='#ffe6a1';for(let i=0;i<70;i++){x.globalAlpha=.35+rnd()*.65;star(x,rnd()*W,rnd()*H,2+rnd()*5)}x.globalAlpha=1}
   if(F.line){x.strokeStyle=F.line;x.lineWidth=3;x.strokeRect(14,14,W-28,H-28)}
+  if(F.check){const q=24;for(let yy=0;yy<H;yy+=q)for(let xx=0;xx<W;xx+=q)if(((xx+yy)/q)%2===0){x.fillStyle='#d8553f';x.fillRect(xx,yy,q,q)}x.fillStyle='#f6e7c8';x.fillRect(m-6,H-foot+6,W-2*m+12,foot-24)}
+  if(F.film){x.fillStyle='#e8e1d3';for(let yy=14;yy<H-10;yy+=34){x.beginPath();x.roundRect?x.roundRect(9,yy,16,20,3):x.rect(9,yy,16,20);x.fill();x.beginPath();x.roundRect?x.roundRect(W-25,yy,16,20,3):x.rect(W-25,yy,16,20);x.fill()}}
+  if(F.hearts){x.fillStyle='#ff8fb1';const hrt=(cx,cy,r)=>{x.beginPath();x.moveTo(cx,cy+r*.9);x.bezierCurveTo(cx-r*1.4,cy-r*.2,cx-r*.6,cy-r*1.2,cx,cy-r*.45);x.bezierCurveTo(cx+r*.6,cy-r*1.2,cx+r*1.4,cy-r*.2,cx,cy+r*.9);x.fill()};const fy1=H-foot;hrt(74,fy1+foot*.45,26);hrt(W-74,fy1+foot*.45,26);hrt(126,fy1+foot*.72,13);hrt(W-126,fy1+foot*.25,13)}
   imgs.forEach((pair,i)=>{
     const cx=grid?m+(i%2)*(cw+g):m,cy=grid?m+Math.floor(i/2)*(ch+g):m+i*(ch+g);
     x.fillStyle='#0b1438';x.fillRect(cx,cy,cw,ch);
@@ -536,6 +597,7 @@ $('bShareImg').addEventListener('click',()=>{if(!stripBlob)return;const f=new Fi
 $('bAgain').addEventListener('click',()=>{show('vShoot');say('shootStatus',mode==='together'?(connected?'Either of you can tap START again.':'Reconnecting… ask them to reload if this takes long.'):'Tap START for another strip.')});
 
 if(joinId&&/^[a-z0-9]{4,12}$/.test(joinId))join();else show('vHome');
+if(location.hostname==='localhost')window.__pb={measure,placePair,scene,mkC};
 }
 </script>
 </body>
