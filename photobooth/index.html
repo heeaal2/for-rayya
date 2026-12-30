@@ -39,6 +39,15 @@ button{cursor:pointer;touch-action:manipulation}
 .rod{position:absolute;left:0;right:0;top:0;height:8px;background:linear-gradient(180deg,#c9a85a,#7c6230)}
 .screen{position:relative;aspect-ratio:4/3;border-radius:14px;background:#02040c;border:6px solid #1b1f2e;box-shadow:0 0 0 2px #3a4466,inset 0 0 30px rgba(0,0,0,.8);overflow:hidden}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;background:#050a1c}
+.screen.movable #view{touch-action:none;cursor:grab}
+.screen.movable.dragging #view{cursor:grabbing}
+.pos{margin-top:14px;padding-top:14px;border-top:1px solid #2c428f}
+.posT{margin:0 0 10px;font-size:14.5px;color:#cfdbff}.posT b{color:#fff;margin-right:4px}
+.posRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.posRow label{font-size:14px;color:#cfdbff}
+.posRow input{flex:1;min-width:140px;accent-color:#5a8cff;height:44px}
+.posRow span{font:500 13px "JetBrains Mono",monospace;color:var(--gold);min-width:44px}
+.posRow .btn{min-height:44px;padding:0 16px;font-size:14px}
 .hid{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
 .soundBar{position:absolute;left:50%;top:12px;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:999px;border:1px solid #ffd98a;background:rgba(10,18,50,.85);color:#ffe6a1;font-weight:600;z-index:3}
 .wait{position:absolute;right:10px;bottom:10px;padding:4px 11px;border-radius:999px;background:rgba(5,10,30,.65);font-size:13px;color:#cfdbff}
@@ -130,6 +139,10 @@ button{cursor:pointer;touch-action:manipulation}
       <button class="btn" id="bSound" hidden>Tap for sound</button>
     </div>
     <p class="note" id="micNote"></p>
+    <div class="pos" id="posCtl" hidden>
+      <p class="posT"><b>Your spot</b> <span id="posHint">Drag yourself on the booth screen. Pinch or use the slider to change your size.</span></p>
+      <div class="posRow"><label for="pSize">Size</label><input type="range" id="pSize" min="50" max="180" value="100" step="1"><span id="pSizeV">100%</span><button class="btn" id="pReset">Reset</button></div>
+    </div>
   </section>
   <section class="card bgc" id="bgCard" hidden>
     <h3>Background <span id="bgState"></span></h3>
@@ -355,7 +368,7 @@ function watchCall(c){
   });
 }
 function ready(){
-  connected=true;if(role==='host')send({t:'set',f:frame,y:layout,fl:filter,c:$('cap').value});if(role==='host'||segFailed)send({t:'bg',id:bg,fail:segFailed?1:0});send({t:'mic',on:micOn()});tellSeg(segFailed?'failed':segReady?'ready':seg||segLoading?'loading':'off');show('vShoot');$('bGo').disabled=false;$('callCtl').hidden=false;
+  connected=true;if(role==='host')send({t:'set',f:frame,y:layout,fl:filter,c:$('cap').value});if(role==='host'||segFailed)send({t:'bg',id:bg,fail:segFailed?1:0});send({t:'mic',on:micOn()});send({t:'pos',...myPos});tellSeg(segFailed?'failed':segReady?'ready':seg||segLoading?'loading':'off');show('vShoot');$('bGo').disabled=false;$('callCtl').hidden=false;
   say('shootStatus','You\u2019re both in! Either of you can tap START, and the countdown runs on both phones.');micNote();
 }
 addEventListener('pointerdown',()=>{if(remoteOk&&$('rA').srcObject&&$('rA').paused)playSound()},true);
@@ -370,7 +383,8 @@ function onMsg(m){
   if(m.t==='bg'&&BGS.some(b=>b.id===m.id)){if(m.fail){otherFailed=true;bgState('their device can\u2019t remove backgrounds, so you\u2019re both in your real rooms')}bg=segFailed||otherFailed?'none':m.id;if(bg!=='none')loadSeg();markBg()}
   if(m.t==='mic')theirMic(m.on);
   if(m.t==='seg'&&typeof m.state==='string'){theirSeg=m.state.slice(0,12);theirSegMode=typeof m.mode==='string'?m.mode.slice(0,4):''}
-  if(m.t==='shot'&&Number.isInteger(m.i)&&m.i>=0&&m.i<4&&typeof m.img==='string'&&m.img.startsWith('data:image/jpeg'))theirs[m.i]=m.img;
+  if(m.t==='shot'&&Number.isInteger(m.i)&&m.i>=0&&m.i<4&&typeof m.img==='string'&&m.img.startsWith('data:image/jpeg')){theirs[m.i]=m.img;theirShotPos[m.i]=cleanPos(m.pos)||{...theirPos}}
+  if(m.t==='pos'){const q=cleanPos(m);if(q)theirPos=q}
 }
 
 /* ---------- virtual backgrounds ---------- */
@@ -550,13 +564,17 @@ function unpack(src,sw,sh,outC,maskC){
   return full/(a.length/4)<.92; // true when it is a real cutout, not a plain white "no mask"
 }
 // each person as they are: host a little left, guest a little right
-function placePair(x,A,am,B,bm){const W=1080,H=810;if(A)x.drawImage(A,-OFF*W,0,W,H);if(B)x.drawImage(B,OFF*W,0,W,H)}
+// each person's own spot: x/y shift (share of the scene) and size; scaling keeps the feet on the floor
+const P0=()=>({x:0,y:0,s:1});
+let myPos=P0(),theirPos=P0();
+function putLayer(x,L,base,p){if(!L)return;const W=1080,H=810,s=p.s,w=W*s,h=H*s;x.drawImage(L,(W-w)/2+(base+p.x)*W,(H-h)+p.y*H,w,h)}
+function placePair(x,A,pa,B,pb){putLayer(x,A,-OFF,pa||P0());putLayer(x,B,OFF,pb||P0())}
 // one shared scene: host a little left, guest a little right, overlapping in the middle
-function renderTogether(x,hostL,guestL,sceneId,merged,hostR,guestR){
+function renderTogether(x,hostL,guestL,sceneId,merged,hostR,guestR,hp,gp){
   const W=1080,H=810;
   if(sceneId!=='none'&&merged){
     x.drawImage(scene(sceneId),0,0,W,H);
-    placePair(x,hostL,null,guestL,null);
+    placePair(x,hostL,hp,guestL,gp);
   }else{
     x.fillStyle='#050a1c';x.fillRect(0,0,W,H);
     const sl=(L,dx)=>{if(!L)return;const lw=L.width,lh=L.height;x.drawImage(L,lw/4,0,lw/2,lh,dx,0,W/2,H)};
@@ -571,7 +589,8 @@ function waitNote(merged){
 }
 function renderSolo(x){
   x.drawImage(bg!=='none'&&hasMask?scene(bg):crop,0,0,1080,810);
-  if(bg!=='none'&&hasMask)x.drawImage(selfP,0,0,1080,810);
+  if(bg!=='none'&&hasMask)putLayer(x,selfP,0,myPos);
+  movable(bg!=='none'&&hasMask);
 }
 function loop(){
   if(drawCrop()){
@@ -589,27 +608,70 @@ function loop(){
       otherHasMask=unpack(rFrame,fw,fh,rP,rMask);other=rP;
       rRaw.getContext('2d').drawImage(rFrame,0,0,fw/2,fh,0,0,rRaw.width,rRaw.height);otherRaw=rRaw}
     const merged=bg!=='none'&&hasMask&&otherHasMask;
-    renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg,merged,role==='host'?crop:otherRaw,role==='host'?otherRaw:crop);
+    renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg,merged,role==='host'?crop:otherRaw,role==='host'?otherRaw:crop,role==='host'?myPos:theirPos,role==='host'?theirPos:myPos);
+    movable(merged);
     waitNote(merged);
   }else renderSolo(vc);
   requestAnimationFrame(loop);
 }
 
+/* ---------- move yourself (live, shared) ---------- */
+const clampN=(v,a,b)=>Math.min(b,Math.max(a,v));
+function cleanPos(m){if(!m||typeof m!=='object')return null;const{x,y,s}=m;if(![x,y,s].every(v=>typeof v==='number'&&isFinite(v)))return null;return{x:clampN(x,-.65,.65),y:clampN(y,-.6,.6),s:clampN(s,.5,1.8)}}
+let posSent=0,posT=null;
+function sendPos(force){
+  if(mode!=='together')return;const now=performance.now();clearTimeout(posT);
+  if(force||now-posSent>50){posSent=now;send({t:'pos',x:+myPos.x.toFixed(4),y:+myPos.y.toFixed(4),s:+myPos.s.toFixed(3)})}
+  else posT=setTimeout(()=>sendPos(true),60);
+}
+function showSize(){$('pSize').value=Math.round(myPos.s*100);$('pSizeV').textContent=Math.round(myPos.s*100)+'%'}
+let canMove=false;
+function movable(on){
+  if(on===canMove)return;canMove=on;
+  $('screen').classList.toggle('movable',on);$('posCtl').hidden=!on;
+}
+const ptrs=new Map();let g0=null;
+const vrect=()=>$('view').getBoundingClientRect();
+$('view').addEventListener('pointerdown',e=>{
+  if(!canMove||running)return;e.preventDefault();try{$('view').setPointerCapture(e.pointerId)}catch(_){}
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});$('screen').classList.add('dragging');startGesture();
+});
+function startGesture(){
+  const pts=[...ptrs.values()],r=vrect();
+  const c={x:pts.reduce((a,p)=>a+p.x,0)/pts.length,y:pts.reduce((a,p)=>a+p.y,0)/pts.length};
+  const d=pts.length>1?Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y):0;
+  g0={c,d,pos:{...myPos},w:r.width,h:r.height};
+}
+$('view').addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId)||!g0)return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const pts=[...ptrs.values()];
+  const c={x:pts.reduce((a,p)=>a+p.x,0)/pts.length,y:pts.reduce((a,p)=>a+p.y,0)/pts.length};
+  myPos.x=clampN(g0.pos.x+(c.x-g0.c.x)/g0.w,-.65,.65);
+  myPos.y=clampN(g0.pos.y+(c.y-g0.c.y)/g0.h,-.6,.6);
+  if(pts.length>1&&g0.d>10){const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);myPos.s=clampN(g0.pos.s*d/g0.d,.5,1.8);showSize()}
+  sendPos();
+});
+const endPtr=e=>{if(!ptrs.delete(e.pointerId))return;if(ptrs.size)startGesture();else{g0=null;$('screen').classList.remove('dragging');sendPos(true)}};
+$('view').addEventListener('pointerup',endPtr);$('view').addEventListener('pointercancel',endPtr);
+$('view').addEventListener('wheel',e=>{if(!canMove)return;e.preventDefault();myPos.s=clampN(myPos.s*(e.deltaY<0?1.05:1/1.05),.5,1.8);showSize();sendPos()},{passive:false});
+$('pSize').addEventListener('input',()=>{myPos.s=clampN($('pSize').value/100,.5,1.8);showSize();sendPos()});
+$('pReset').addEventListener('click',()=>{myPos=P0();showSize();sendPos(true)});
+
 /* ---------- the shoot ---------- */
 function grab(){if(!crop)return null;return mode==='together'?packed.toDataURL('image/jpeg',.9):view.toDataURL('image/jpeg',.9)}
-let shotBg=[];
+let shotBg=[],shotPos=[],theirShotPos=[];
 async function session(starter){
   if(running)return;if(mode==='together'&&!connected)return;
-  running=true;audio();mine=[];theirs=[];resetDeco();
+  running=true;audio();mine=[];theirs=[];theirShotPos=[];resetDeco();
   if(starter&&mode==='together')send({t:'start'});
   $('bGo').disabled=true;$('shotN').hidden=false;shotBg=[];
   const L=[...$('lights').children];L.forEach(i=>i.classList.remove('on'));
   for(let i=0;i<4;i++){
     $('shotN').textContent=`${i+1} / 4`;say('shootStatus',i===0?'Get ready…':'Next pose!');
     for(const n of [3,2,1]){const cd=$('cd');cd.textContent=n;cd.classList.remove('pop');void cd.offsetWidth;cd.classList.add('pop');beep(n===1?990:740);await sleep(1000)}
-    const img=grab();mine[i]=img;shotBg[i]=bg;shutter();
+    const img=grab();mine[i]=img;shotBg[i]=bg;shotPos[i]={...myPos};shutter();
     const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');L[i].classList.add('on');
-    if(mode==='together'&&img)send({t:'shot',i,img});
+    if(mode==='together'&&img)send({t:'shot',i,img,pos:myPos});
     await sleep(1100);
   }
   $('shotN').hidden=true;
@@ -665,7 +727,8 @@ async function buildResult(){
       const hostI=role==='host'?m:b[i],guestI=role==='host'?b[i]:m;
       const toLayer=I=>{if(!I)return[null,false,null];const L=mkC(I.width/2,I.height),raw=mkC(I.width/2,I.height);raw.getContext('2d').drawImage(I,0,0,I.width/2,I.height,0,0,raw.width,raw.height);return[L,unpack(I,I.width,I.height,L,mkC(I.width/2,I.height)),raw]};
       const sb=shotBg[i]||bg,[hL,hM,hR]=toLayer(hostI),[gL,gM,gR]=toLayer(guestI);
-      const c=mkC(1080,810);renderTogether(c.getContext('2d'),hL,gL,sb,hM&&gM,hR,gR);return[c];
+      const mp=shotPos[i]||myPos,tp=theirShotPos[i]||theirPos;
+      const c=mkC(1080,810);renderTogether(c.getContext('2d'),hL,gL,sb,hM&&gM,hR,gR,role==='host'?mp:tp,role==='host'?tp:mp);return[c];
     });
   }else imgs=a.map(m=>[m]);
   fCache={};
@@ -869,7 +932,7 @@ $('bShareImg').addEventListener('click',()=>{if(!imgs.length)return;const f=new 
 $('bAgain').addEventListener('click',()=>{show('vShoot');say('shootStatus',mode==='together'?(connected?'Either of you can tap START again.':'Reconnecting… ask them to reload if this takes long.'):'Tap START for another strip.')});
 
 if(joinId&&/^[a-z0-9]{4,12}$/.test(joinId))join();else show('vHome');
-if(location.hostname==='localhost')window.__pb={placePair,scene,mkC,deco:()=>({strokes:strokes.length,pts:strokes.reduce((a,s)=>a+s.p.length,0),stickers:stickers.map(k=>k.k+'@'+k.x.toFixed(2)),frame,filter,cap:document.getElementById('cap').value}),st:()=>({lastWait,segReady,segFailed,hasMask,otherHasMask,lastMaskT,bg,rA:!!document.getElementById('rA').srcObject})};
+if(location.hostname==='localhost')window.__pb={pos:()=>({me:myPos,them:theirPos,canMove,shot:shotPos[0]||null,theirShot:theirShotPos[0]||null}),placePair,scene,mkC,deco:()=>({strokes:strokes.length,pts:strokes.reduce((a,s)=>a+s.p.length,0),stickers:stickers.map(k=>k.k+'@'+k.x.toFixed(2)),frame,filter,cap:document.getElementById('cap').value}),st:()=>({lastWait,segReady,segFailed,hasMask,otherHasMask,lastMaskT,bg,rA:!!document.getElementById('rA').srcObject})};
 }
 </script>
 </body>
