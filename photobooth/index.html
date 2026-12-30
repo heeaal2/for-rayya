@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Photobooth ✦</title>
+<meta name="theme-color" content="#0a1233">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, warm, a little retro — a real booth, not an app.
+   IDEA: a coin-op photobooth: marquee sign, velvet curtain, a screen, one big button.
+   PICTURE: the booth itself, with the live camera(s) inside its screen.
+   COLOUR and TYPE: midnight navy room, royal-blue velvet, warm bulb gold; Instrument Sans + Cormorant italic.
+   LAYOUT: booth on top, one control plate under it; result screen swaps the plate for the strip. */
+:root{color-scheme:dark;--bg:#070c24;--ink:#e8eeff;--dim:#9aa9d4;--blue:#2357d6;--velvet:#1a3a9c;--gold:#ffd98a}
+*{box-sizing:border-box;min-width:0}
+html{background:#070c24;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(90% 60% at 50% 0%,#162a6e 0%,#0b1438 55%,var(--bg) 100%) fixed;color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{width:min(720px,100%);margin:0 auto;padding:14px 14px 40px}
+.sign{position:relative;margin:4px auto 0;width:min(440px,92%);padding:12px 18px 13px;border-radius:16px 16px 6px 6px;background:linear-gradient(180deg,#14287a,#0e1d5a);border:2px solid #2f4fb8;text-align:center;box-shadow:0 0 40px rgba(80,130,255,.25)}
+.sign b{display:block;font:600 clamp(22px,6vw,30px)/1 "Instrument Sans",sans-serif;letter-spacing:.14em;color:#fff6dc;text-shadow:0 0 12px rgba(255,217,138,.8),0 0 2px #fff}
+.sign small{display:block;margin-top:5px;color:var(--gold);font:500 12px "JetBrains Mono",monospace;opacity:.85}
+.bulbs{position:absolute;inset:5px;pointer-events:none;border-radius:12px 12px 3px 3px;background:radial-gradient(circle,#ffe7ae 0 2.2px,transparent 2.8px) 0 0/16px 100% repeat-x,radial-gradient(circle,#ffe7ae 0 2.2px,transparent 2.8px) 8px 100%/16px 6px repeat-x;filter:drop-shadow(0 0 3px #ffcf6a);animation:chase 1.2s steps(2) infinite}
+@keyframes chase{50%{opacity:.45}}
+.booth{position:relative;margin-top:-2px;padding:18px clamp(14px,5vw,34px) 20px;border-radius:10px 10px 22px 22px;background:linear-gradient(180deg,#0f1b4d,#0a1235);border:2px solid #22368a;box-shadow:0 30px 70px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}
+.curtain{position:absolute;top:0;bottom:0;width:clamp(16px,5.5vw,38px);background:repeating-linear-gradient(90deg,#10287a 0 6px,#2148b8 9px,#163495 13px,#0d2266 17px);box-shadow:inset 0 -30px 30px rgba(0,0,0,.35)}
+.curtain.l{left:0;border-right:1px solid #0a1a52}.curtain.r{right:0;border-left:1px solid #0a1a52}
+.rod{position:absolute;left:0;right:0;top:0;height:8px;background:linear-gradient(180deg,#c9a85a,#7c6230)}
+.screen{position:relative;aspect-ratio:4/3;border-radius:14px;background:#02040c;border:6px solid #1b1f2e;box-shadow:0 0 0 2px #3a4466,inset 0 0 30px rgba(0,0,0,.8);overflow:hidden}
+.vids{position:absolute;inset:0;display:grid;grid-template-columns:1fr}
+.vids.two{grid-template-columns:1fr 1fr}
+.vids video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#050a1c}
+.vids.two video:first-child{border-right:2px solid #0b1438}
+.slot{position:relative;min-height:0;display:grid}
+.slot>*{grid-area:1/1}
+.tag{align-self:end;justify-self:start;margin:8px;padding:2px 9px;border-radius:999px;background:rgba(5,10,30,.6);font-size:12.5px;color:#cfdbff}
+.empty{place-self:center;text-align:center;color:var(--dim);font-size:14px;padding:12px}
+.idle{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;padding:20px;color:var(--dim);background:radial-gradient(60% 60% at 50% 45%,#0f1d55,#03061a)}
+.idle b{font:italic 600 clamp(28px,6vw,40px)/1.1 "Cormorant Garamond",Georgia,serif;color:#eef3ff}
+#cd{position:absolute;inset:0;display:grid;place-items:center;font:600 clamp(80px,26vw,170px)/1 "Instrument Sans",sans-serif;color:#fff;text-shadow:0 0 30px rgba(120,170,255,.9),0 4px 0 rgba(0,0,0,.3);pointer-events:none;opacity:0}
+#cd.pop{animation:pop .9s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(1.6)}20%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.9)}}
+#shotN{position:absolute;top:10px;right:10px;padding:3px 10px;border-radius:999px;background:rgba(5,10,30,.65);font:500 12.5px "JetBrains Mono",monospace;color:var(--gold)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#flash.go{animation:flash .5s ease-out}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+.lights{display:flex;justify-content:center;gap:10px;margin-top:14px}
+.lights i{width:9px;height:9px;border-radius:50%;background:#2a3566}
+.lights i.on{background:var(--gold);box-shadow:0 0 10px var(--gold)}
+</style>
+<div class="wrap">
+  <div class="sign"><div class="bulbs"></div><b>PHOTO BOOTH</b><small>4 shots · no coins needed</small></div>
+  <div class="booth">
+    <div class="rod"></div><div class="curtain l"></div><div class="curtain r"></div>
+    <div class="screen" id="screen">
+      <div class="vids" id="vids">
+        <div class="slot" id="slotA"><video id="vA" playsinline autoplay muted></video><span class="tag" id="tagA">You</span></div>
+        <div class="slot" id="slotB" hidden><video id="vB" playsinline autoplay></video><span class="empty" id="emptyB">Waiting for the other person…</span><span class="tag" id="tagB">Them</span></div>
+      </div>
+      <div class="idle" id="idle"><b>step inside ✦</b><span>Pick how you want to shoot below</span></div>
+      <span id="shotN" hidden>1 / 4</span>
+      <div id="cd"></div><div id="flash"></div>
+    </div>
+    <div class="lights" id="lights"><i></i><i></i><i></i><i></i></div>
+  </div>
+</div>
+
+<style>
+.plate{width:min(720px,100%);margin:-22px auto 0;padding:0 14px 40px}
+.card{background:rgba(14,24,66,.78);border:1px solid #2c428f;border-radius:20px;padding:20px;backdrop-filter:blur(6px)}
+.card h2{margin:0 0 4px;font:italic 600 30px/1.1 "Cormorant Garamond",Georgia,serif;color:#fff}
+.card p{margin:0 0 14px;color:#b9c6ec}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 20px;border-radius:999px;border:1px solid #4b66c0;background:rgba(255,255,255,.04);font-weight:500}
+.btn:hover{background:rgba(120,160,255,.14)}
+.btn.main{background:linear-gradient(180deg,#3a6cf0,#2148c0);border-color:#7ea2ff;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.big{flex:1 1 200px;text-align:left;padding:14px 18px;min-height:76px;border-radius:18px}
+.big b{display:block;font-size:17px}.big span{display:block;font-size:14px;color:#b9c6ec;font-weight:400}
+.go{display:block;margin:0 auto;width:96px;height:96px;border-radius:50%;border:4px solid #7ea2ff;background:radial-gradient(circle at 40% 35%,#5a8cff,#1f45bf 70%);color:#fff;font-weight:600;letter-spacing:.06em;box-shadow:0 8px 0 #102a7a,0 12px 30px rgba(40,90,255,.4);transition:transform .1s,box-shadow .1s}
+.go:active{transform:translateY(5px);box-shadow:0 3px 0 #102a7a}
+.go:disabled{filter:grayscale(.6) brightness(.7);cursor:not-allowed}
+.note{margin-top:12px;font-size:14px;color:var(--dim);text-align:center}
+.link{display:flex;gap:8px;align-items:center;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#0a1235;border:1px solid #2a3f8a;font:500 13px "JetBrains Mono",monospace;color:#cfe0ff;overflow-wrap:anywhere}
+.status{margin:10px 0 0;font-size:14px;color:var(--gold);text-align:center;min-height:1.4em}
+.status.bad{color:#ffb4a8}
+.mini{display:flex;justify-content:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.mini .btn{min-height:44px;font-size:14px;padding:0 16px}
+</style>
+<div class="plate">
+  <section class="card" id="vHome">
+    <h2>Ready when you are</h2>
+    <p>Four shots, a three-second countdown each, then you get a photo strip to keep.</p>
+    <div class="row">
+      <button class="btn big" id="bSolo"><b>Just me</b><span>A solo strip on this phone</span></button>
+      <button class="btn big main" id="bTogether"><b>Together, live</b><span>Two phones, one booth, side by side</span></button>
+    </div>
+    <p class="note">Your camera only goes to the other person's phone. Nothing is uploaded or saved anywhere.</p>
+  </section>
+
+  <section class="card" id="vRoom" hidden>
+    <h2 id="roomTitle">Send this link</h2>
+    <p id="roomText">When they open it, you'll both be in the booth.</p>
+    <div class="link" id="roomLink"></div>
+    <div class="row"><button class="btn main" id="bShare">Share link</button><button class="btn" id="bCopy">Copy link</button></div>
+    <p class="status" id="roomStatus"></p>
+  </section>
+
+  <section class="card" id="vShoot" hidden>
+    <button class="go" id="bGo">START</button>
+    <p class="status" id="shootStatus"></p>
+    <div class="mini" id="callCtl" hidden>
+      <button class="btn" id="bMic">Mute mic</button>
+      <button class="btn" id="bSound" hidden>Tap for sound</button>
+    </div>
+  </section>
+</div>
+
+<style>
+#vResult{width:min(980px,100%);margin:0 auto;padding:0 14px 50px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:22px;align-items:start}
+.stripBox{display:grid;place-items:center;padding:18px;border-radius:20px;background:rgba(14,24,66,.6);border:1px solid #2c428f}
+#stripImg{display:block;max-width:100%;max-height:78vh;border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.5);-webkit-touch-callout:default}
+.opts h3{margin:0 0 8px;font-size:14px;font-weight:600;color:#cfdbff}
+.opts>div{margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border-radius:999px;border:1px solid #3a52a6;background:rgba(255,255,255,.03);font-size:14px}
+.chip i{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
+.chip[aria-pressed=true]{border-color:var(--gold);background:rgba(255,217,138,.12);color:#fff}
+.opts input{width:100%;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid #3a52a6;background:#0a1235;font-size:16px}
+.acts{display:grid;gap:10px}
+.hint{font-size:13.5px;color:var(--dim);margin:2px 0 0}
+@media (max-width:700px){.res{grid-template-columns:1fr}#stripImg{max-height:none;width:min(100%,360px)}}
+</style>
+<section id="vResult" hidden>
+  <div class="res">
+    <div class="stripBox"><img id="stripImg" alt="Your photo strip"></div>
+    <div class="opts">
+      <div><h3>Frame</h3><div class="chips" id="frames"></div></div>
+      <div><h3>Layout</h3><div class="chips" id="layouts"></div></div>
+      <div><h3>Caption</h3><input id="cap" maxlength="40" autocomplete="off"></div>
+      <div class="acts">
+        <button class="btn main" id="bSave">Save strip</button>
+        <button class="btn" id="bShareImg" hidden>Share strip</button>
+        <button class="btn" id="bAgain">Take more photos</button>
+        <p class="hint">On iPhone or iPad, you can also press and hold the strip, then tap "Save to Photos".</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="peerjs.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]};
+const params=new URLSearchParams(location.search),joinId=params.get('room');
+// local testing only: ?ps=9000 uses a PeerJS server on this machine
+const PO=location.hostname==='localhost'&&params.get('ps')?{host:'localhost',port:+params.get('ps'),path:'/',secure:false}:{};
+let mode='solo',role='host',peer=null,conn=null,call=null,local=null,running=false,connected=false;
+let mine=[],theirs=[],ac=null;
+
+const views=['vHome','vRoom','vShoot','vResult'];
+function show(v){views.forEach(x=>$(x).hidden=x!==v);document.querySelector('.wrap').hidden=v==='vResult';document.querySelector('.plate').hidden=v==='vResult';if(v==='vResult')scrollTo(0,0)}
+const say=(id,t,bad)=>{const e=$(id);e.textContent=t;e.classList.toggle('bad',!!bad)};
+
+/* ---------- sound: tiny beeps and a shutter ---------- */
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function beep(f=880,d=.12,type='sine',vol=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function shutter(){if(!ac)return;const n=ac.sampleRate*.12,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=.35;s.buffer=b;s.connect(g).connect(ac.destination);s.start()}
+
+/* ---------- camera ---------- */
+async function camera(withMic){
+  if(local)return local;
+  const video={facingMode:'user',width:{ideal:1280},height:{ideal:960}};
+  try{local=await navigator.mediaDevices.getUserMedia({video,audio:withMic?{echoCancellation:true,noiseSuppression:true}:false})}
+  catch(e){if(withMic){local=await navigator.mediaDevices.getUserMedia({video,audio:false})}else throw e}
+  $('vA').srcObject=local;await $('vA').play().catch(()=>{});$('idle').hidden=true;return local;
+}
+function camError(e){
+  const t=location.protocol!=='https:'&&location.hostname!=='localhost'?'The camera needs a secure (https) link.':
+    e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow the camera for this site in your browser settings, then reload.':'Could not open the camera on this device.';
+  $('idle').hidden=false;$('idle').innerHTML='<b>no camera yet</b><span></span>';$('idle').querySelector('span').textContent=t;
+}
+
+/* ---------- layout of the screen ---------- */
+function twoUp(){
+  $('vids').classList.add('two');$('slotB').hidden=false;
+  // host is always on the left, guest on the right, on both phones and in the strip
+  const a=$('slotA'),b=$('slotB');
+  if(role==='host'){$('vids').append(a,b)}else{$('vids').append(b,a)}
+  $('tagA').textContent='You';$('tagB').textContent=role==='host'?'Guest':'Host';
+}
+
+/* ---------- solo ---------- */
+$('bSolo').addEventListener('click',async()=>{
+  audio();mode='solo';
+  try{await camera(false)}catch(e){camError(e);return}
+  show('vShoot');say('shootStatus','Tap START. Smile on each flash ✦');
+});
+
+/* ---------- together: host ---------- */
+const code=()=>Math.random().toString(36).slice(2,8);
+$('bTogether').addEventListener('click',async()=>{
+  audio();mode='together';role='host';
+  try{await camera(true)}catch(e){camError(e);return}
+  twoUp();show('vRoom');say('roomStatus','Opening the booth…');
+  if(!window.Peer){say('roomStatus','Could not load the connection library. Check your internet and reload.',true);return}
+  const id='booth-'+code();
+  peer=new Peer(id,{...PO,config:ICE,debug:0});
+  peer.on('open',()=>{
+    const url=location.origin+location.pathname+'?room='+id.slice(6)+(PO.port?'&ps='+PO.port:'');
+    $('roomLink').textContent=url;$('roomLink').dataset.url=url;
+    say('roomStatus','Waiting for them to join…');
+  });
+  peer.on('connection',c=>setConn(c));
+  peer.on('call',c=>{call=c;c.answer(local);c.on('stream',gotRemote);watchCall(c)});
+  peer.on('error',e=>say('roomStatus',e.type==='network'||e.type==='server-error'?'Lost the connection to the booth server. Reload to try again.':'Something went wrong ('+e.type+'). Reload to try again.',true));
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+});
+$('bCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('roomLink').dataset.url);say('roomStatus','Link copied. Send it to them ✦')}catch(e){say('roomStatus','Press and hold the link above to copy it.')}});
+$('bShare').addEventListener('click',async()=>{const url=$('roomLink').dataset.url;if(navigator.share){try{await navigator.share({title:'Photobooth',text:'Come into the photobooth with me ✦',url})}catch(e){}}else $('bCopy').click()});
+
+/* ---------- together: guest ---------- */
+async function join(){
+  mode='together';role='guest';
+  show('vHome');$('vHome').querySelector('h2').textContent='You\u2019ve been invited ✦';
+  $('vHome').querySelector('p').textContent='Someone is waiting for you in the photobooth. Tap below to turn on your camera and step in.';
+  const row=$('vHome').querySelector('.row');row.innerHTML='<button class="btn big main" id="bJoin"><b>Step inside</b><span>Turns on your camera and mic</span></button>';
+  $('bJoin').addEventListener('click',async()=>{
+    audio();
+    try{await camera(true)}catch(e){camError(e);return}
+    twoUp();show('vShoot');$('bGo').disabled=true;say('shootStatus','Connecting to the booth…');
+    if(!window.Peer){say('shootStatus','Could not load the connection library. Check your internet and reload.',true);return}
+    peer=new Peer(undefined,{...PO,config:ICE,debug:0});
+    peer.on('open',()=>{
+      const host='booth-'+joinId;
+      setConn(peer.connect(host,{reliable:true}));
+      call=peer.call(host,local);call.on('stream',gotRemote);watchCall(call);
+      setTimeout(()=>{if(!connected)say('shootStatus','Can\u2019t connect yet. Some networks (campus Wi-Fi often) block video calls. Try switching one phone to mobile data, then reload.',true)},20000);
+    });
+    peer.on('error',e=>say('shootStatus',e.type==='peer-unavailable'?'This booth is closed. Ask for a fresh link (the other person needs to keep their page open).':'Connection problem ('+e.type+'). Reload to try again.',true));
+  });
+}
+
+/* ---------- connection plumbing ---------- */
+function setConn(c){
+  conn=c;
+  c.on('data',onMsg);
+  c.on('open',()=>{if(remoteOk)ready()});
+  c.on('close',()=>{connected=false;$('bGo').disabled=true;say('shootStatus','They left the booth. Send the link again to reconnect.',true)});
+}
+let remoteOk=false;
+function gotRemote(s){
+  const v=$('vB');v.srcObject=s;$('emptyB').hidden=true;remoteOk=true;
+  v.muted=false;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{});$('bSound').hidden=false});
+  if(conn&&conn.open)ready();
+}
+function watchCall(c){
+  const pc=c.peerConnection;if(!pc)return;
+  pc.addEventListener('iceconnectionstatechange',()=>{
+    if(pc.iceConnectionState==='failed')say(role==='host'?'roomStatus':'shootStatus','The video connection failed. One of the networks is blocking it. Try mobile data on one phone, then reload both.',true);
+    if(pc.iceConnectionState==='disconnected')say('shootStatus','Connection is wobbly…');
+  });
+}
+function ready(){
+  connected=true;show('vShoot');$('bGo').disabled=false;$('callCtl').hidden=false;
+  say('shootStatus','You\u2019re both in! Either of you can tap START, and the countdown runs on both phones.');
+}
+addEventListener('pointerdown',()=>{const v=$('vB');if(remoteOk&&v.muted){v.muted=false;v.play().then(()=>$('bSound').hidden=true).catch(()=>{v.muted=true})}},true);
+$('bSound').addEventListener('click',()=>{const v=$('vB');v.muted=false;v.play().catch(()=>{});$('bSound').hidden=true});
+$('bMic').addEventListener('click',()=>{const t=local&&local.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;$('bMic').textContent=t.enabled?'Mute mic':'Unmute mic'});
+const send=m=>{try{conn&&conn.open&&conn.send(m)}catch(e){}};
+function onMsg(m){
+  if(!m||typeof m!=='object')return;
+  if(m.t==='start')session(false);
+  if(m.t==='shot'&&Number.isInteger(m.i)&&m.i>=0&&m.i<4&&typeof m.img==='string'&&m.img.startsWith('data:image/jpeg'))theirs[m.i]=m.img;
+}
+
+/* ---------- the shoot ---------- */
+function grab(aspect){
+  const v=$('vA'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return null;
+  let sw=vw,sh=vw/aspect;if(sh>vh){sh=vh;sw=vh*aspect}
+  const W=Math.round(Math.min(sw,aspect>=1?1200:720)),H=Math.round(W/aspect),c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d');x.translate(W,0);x.scale(-1,1);x.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,W,H);
+  return c.toDataURL('image/jpeg',.86);
+}
+async function session(starter){
+  if(running)return;if(mode==='together'&&!connected)return;
+  running=true;audio();mine=[];theirs=[];
+  if(starter&&mode==='together')send({t:'start'});
+  $('bGo').disabled=true;$('shotN').hidden=false;
+  const L=[...$('lights').children];L.forEach(i=>i.classList.remove('on'));
+  for(let i=0;i<4;i++){
+    $('shotN').textContent=`${i+1} / 4`;say('shootStatus',i===0?'Get ready…':'Next pose!');
+    for(const n of [3,2,1]){const cd=$('cd');cd.textContent=n;cd.classList.remove('pop');void cd.offsetWidth;cd.classList.add('pop');beep(n===1?990:740);await sleep(1000)}
+    const img=grab(mode==='together'?2/3:4/3);mine[i]=img;shutter();
+    const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');L[i].classList.add('on');
+    if(mode==='together'&&img)send({t:'shot',i,img});
+    await sleep(1100);
+  }
+  $('shotN').hidden=true;
+  if(mode==='together'){say('shootStatus','Developing your strip…');const t=Date.now();while(theirs.filter(Boolean).length<4&&Date.now()-t<12000)await sleep(200)}
+  running=false;$('bGo').disabled=false;
+  await buildResult();
+}
+$('bGo').addEventListener('click',()=>session(true));
+
+/* ---------- strip ---------- */
+const FRAMES=[
+  {id:'blue',name:'Simple blue',sw:'#2357d6',bg:'#2357d6',ink:'#ffffff',sub:'#cfe0ff'},
+  {id:'white',name:'Clean white',sw:'#ffffff',bg:'#ffffff',ink:'#2357d6',sub:'#7d95d6',line:'#2357d6'},
+  {id:'night',name:'Starry night',sw:'#0b1438',bg:'#0b1438',ink:'#ffe6a1',sub:'#9fb3e8',stars:1},
+  {id:'lily',name:'Lilies',sw:'#dce9ff',bg:'#dce9ff',ink:'#1d3f9e',sub:'#5b77c4',lilies:1},
+  {id:'sky',name:'Soft sky',sw:'linear-gradient(#8fb8ff,#e6f0ff)',bg:['#8fb8ff','#e9f2ff'],ink:'#1d3f9e',sub:'#47629f'}
+];
+const LAYOUTS=[{id:'strip',name:'Classic strip'},{id:'grid',name:'2 × 2 grid'}];
+let frame='blue',layout='strip',imgs=[];
+const today=()=>{const d=new Date();return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+$('cap').value='photobooth ✦';
+$('frames').innerHTML=FRAMES.map(f=>`<button class="chip" data-f="${f.id}" aria-pressed="${f.id===frame}"><i style="background:${f.sw}"></i>${f.name}</button>`).join('');
+$('layouts').innerHTML=LAYOUTS.map(l=>`<button class="chip" data-y="${l.id}" aria-pressed="${l.id===layout}">${l.name}</button>`).join('');
+$('frames').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;frame=b.dataset.f;$('frames').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));draw()});
+$('layouts').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(!b)return;layout=b.dataset.y;$('layouts').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));draw()});
+let capT;$('cap').addEventListener('input',()=>{clearTimeout(capT);capT=setTimeout(draw,250)});
+const load=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+async function buildResult(){
+  const a=await Promise.all(mine.map(load)),b=await Promise.all(theirs.map(load));
+  imgs=a.map((m,i)=>mode==='together'?(role==='host'?[m,b[i]]:[b[i],m]):[m]);
+  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  await draw();show('vResult');
+}
+function star(x,cx,cy,r){x.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,rr=i%2?r*.3:r;x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.fill()}
+function lily(x,cx,cy,r,rot){x.save();x.translate(cx,cy);x.rotate(rot);for(let k=0;k<6;k++){x.rotate(Math.PI/3);x.fillStyle=k%2?'#9cc0ff':'#7aa6ff';x.beginPath();x.ellipse(0,-r*.55,r*.2,r*.55,0,0,7);x.fill()}x.fillStyle='#ffd27a';x.beginPath();x.arc(0,0,r*.13,0,7);x.fill();x.restore()}
+async function draw(){
+  if(!imgs.length)return;
+  const F=FRAMES.find(f=>f.id===frame),grid=layout==='grid';
+  const cw=600,ch=450,m=36,g=18,foot=150;
+  const W=grid?m*2+cw*2+g:m*2+cw,H=grid?m+ch*2+g+foot:m+ch*4+g*3+foot;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  if(Array.isArray(F.bg)){const gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,F.bg[0]);gr.addColorStop(1,F.bg[1]);x.fillStyle=gr}else x.fillStyle=F.bg;
+  x.fillRect(0,0,W,H);
+  let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  if(F.stars){x.fillStyle='#ffe6a1';for(let i=0;i<70;i++){x.globalAlpha=.35+rnd()*.65;star(x,rnd()*W,rnd()*H,2+rnd()*5)}x.globalAlpha=1}
+  if(F.line){x.strokeStyle=F.line;x.lineWidth=3;x.strokeRect(14,14,W-28,H-28)}
+  imgs.forEach((pair,i)=>{
+    const cx=grid?m+(i%2)*(cw+g):m,cy=grid?m+Math.floor(i/2)*(ch+g):m+i*(ch+g);
+    x.fillStyle='#0b1438';x.fillRect(cx,cy,cw,ch);
+    pair.forEach((im,k)=>{if(!im)return;const w=cw/pair.length;x.drawImage(im,cx+k*w,cy,w,ch)});
+    if(pair.length===2){x.fillStyle=F.bg instanceof Array?'#fff':F.bg;x.fillRect(cx+cw/2-2,cy,4,ch)}
+  });
+  if(F.lilies){const fy0=H-foot;lily(x,70,fy0+foot*.5,38,.3);lily(x,W-70,fy0+foot*.5,38,1.1);lily(x,128,fy0+foot*.72,18,.8);lily(x,W-128,fy0+foot*.3,18,.5)}
+  const fy=H-foot;
+  x.fillStyle=F.ink;x.textAlign='center';x.textBaseline='middle';
+  x.font='italic 600 54px "Cormorant Garamond", Georgia, serif';x.fillText(($('cap').value||'').slice(0,40),W/2,fy+foot*.42,W-120);
+  x.fillStyle=F.sub;x.font='500 22px "JetBrains Mono", monospace';x.fillText(today(),W/2,fy+foot*.78);
+  $('stripImg').src=c.toDataURL('image/jpeg',.92);
+  c.toBlob(b=>{stripBlob=b},'image/jpeg',.92);
+}
+let stripBlob=null;
+const fname=()=>'photobooth-'+new Date().toISOString().slice(0,10)+'.jpg';
+$('bSave').addEventListener('click',()=>{
+  if(!stripBlob)return;const f=new File([stripBlob],fname(),{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document){navigator.share({files:[f]}).catch(()=>{});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(stripBlob);a.download=fname();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+});
+if(navigator.canShare){$('bShareImg').hidden=false}
+$('bShareImg').addEventListener('click',()=>{if(!stripBlob)return;const f=new File([stripBlob],fname(),{type:'image/jpeg'});if(navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Our photobooth strip'}).catch(()=>{})});
+$('bAgain').addEventListener('click',()=>{show('vShoot');say('shootStatus',mode==='together'?(connected?'Either of you can tap START again.':'Reconnecting… ask them to reload if this takes long.'):'Tap START for another strip.')});
+
+if(joinId&&/^[a-z0-9]{4,12}$/.test(joinId))join();else show('vHome');
+}
+</script>
+</body>
+</html>
