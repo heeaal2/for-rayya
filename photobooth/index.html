@@ -419,7 +419,7 @@ function runSeg(){
 }
 const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const OFF=.2; // how far each person sits from the centre, as a share of the scene width
-let segIn,si,selfP,sp,packed,pk,tmp,tc,rP,rMask,view,vc,hasMask=false,otherHasMask=false;
+let segIn,si,selfP,sp,packed,pk,tmp,tc,rP,rMask,rRaw,view,vc,hasMask=false,otherHasMask=false;
 async function startPipe(){
   if(crop)return;
   const T=mode==='together',W=T?800:1080,H=T?600:810;
@@ -428,7 +428,7 @@ async function startPipe(){
   view=$('view');vc=view.getContext('2d');
   rawV=document.createElement('video');rawV.muted=true;rawV.playsInline=true;rawV.setAttribute('playsinline','');rawV.srcObject=local;await rawV.play().catch(()=>{});
   if(T){
-    packed=mkC(W*2,H);pk=packed.getContext('2d');rP=mkC(W,H);rMask=mkC(W/2,H/2);
+    packed=mkC(W*2,H);pk=packed.getContext('2d');rP=mkC(W,H);rMask=mkC(W/2,H/2);rRaw=mkC(W,H);
     const vs=packed.captureStream(30);
     sendStream=new MediaStream([...vs.getVideoTracks(),...local.getAudioTracks()]);
   }
@@ -463,7 +463,7 @@ function unpack(src,sw,sh,outC,maskC){
   m.drawImage(src,half,0,half,sh,0,0,mw,mh);
   const d=m.getImageData(0,0,mw,mh),a=d.data;
   let full=0;
-  for(let i=0;i<a.length;i+=4){const v=a[i];if(v>245)full++;a[i+3]=v;a[i]=a[i+1]=a[i+2]=255}
+  for(let i=0;i<a.length;i+=4){let v=(a[i]-28)*1.32;v=v<0?0:v>255?255:v;if(v>240)full++;a[i+3]=v;a[i]=a[i+1]=a[i+2]=255}
   m.putImageData(d,0,0);
   const o=outC.getContext('2d');o.save();o.imageSmoothingQuality='high';o.globalCompositeOperation='copy';o.drawImage(maskC,0,0,W,H);
   o.globalCompositeOperation='source-in';o.drawImage(src,0,0,half,sh,0,0,W,H);o.restore();
@@ -472,7 +472,7 @@ function unpack(src,sw,sh,outC,maskC){
 // each person as they are: host a little left, guest a little right
 function placePair(x,A,am,B,bm){const W=1080,H=810;if(A)x.drawImage(A,-OFF*W,0,W,H);if(B)x.drawImage(B,OFF*W,0,W,H)}
 // one shared scene: host a little left, guest a little right, overlapping in the middle
-function renderTogether(x,hostL,guestL,sceneId,merged){
+function renderTogether(x,hostL,guestL,sceneId,merged,hostR,guestR){
   const W=1080,H=810;
   if(sceneId!=='none'&&merged){
     x.drawImage(scene(sceneId),0,0,W,H);
@@ -480,8 +480,14 @@ function renderTogether(x,hostL,guestL,sceneId,merged){
   }else{
     x.fillStyle='#050a1c';x.fillRect(0,0,W,H);
     const sl=(L,dx)=>{if(!L)return;const lw=L.width,lh=L.height;x.drawImage(L,lw/4,0,lw/2,lh,dx,0,W/2,H)};
-    sl(hostL,0);sl(guestL,W/2);
+    sl(hostR||hostL,0);sl(guestR||guestL,W/2);
   }
+}
+let lastWait='';
+function waitNote(merged){
+  let t='';
+  if(bg!=='none'&&!merged){t=!hasMask?'setting up your cutout…':!remoteOk?'':'waiting for their cutout…'}
+  if(t!==lastWait){lastWait=t;if(!segFailed&&!otherFailed)bgState(t)}
 }
 function renderSolo(x){
   x.drawImage(bg!=='none'&&hasMask?scene(bg):crop,0,0,1080,810);
@@ -495,8 +501,11 @@ function loop(){
   }
   if(mode==='together'){
     const v=$('vB');let other=null;
-    if(remoteOk&&v.videoWidth){otherHasMask=unpack(v,v.videoWidth,v.videoHeight,rP,rMask);other=rP}
-    renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg,hasMask&&otherHasMask);
+    let otherRaw=null;
+    if(remoteOk&&v.videoWidth){otherHasMask=unpack(v,v.videoWidth,v.videoHeight,rP,rMask);other=rP;rRaw.getContext('2d').drawImage(v,0,0,v.videoWidth/2,v.videoHeight,0,0,rRaw.width,rRaw.height);otherRaw=rRaw}
+    const merged=bg!=='none'&&hasMask&&otherHasMask;
+    renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg,merged,role==='host'?crop:otherRaw,role==='host'?otherRaw:crop);
+    waitNote(merged);
   }else renderSolo(vc);
   requestAnimationFrame(loop);
 }
@@ -556,9 +565,9 @@ async function buildResult(){
   if(mode==='together'){
     imgs=a.map((m,i)=>{
       const hostI=role==='host'?m:b[i],guestI=role==='host'?b[i]:m;
-      const toLayer=I=>{if(!I)return[null,false];const L=mkC(I.width/2,I.height);return[L,unpack(I,I.width,I.height,L,mkC(I.width/2,I.height))]};
-      const sb=shotBg[i]||bg,[hL,hM]=toLayer(hostI),[gL,gM]=toLayer(guestI);
-      const c=mkC(1080,810);renderTogether(c.getContext('2d'),hL,gL,sb,hM&&gM);return[c];
+      const toLayer=I=>{if(!I)return[null,false,null];const L=mkC(I.width/2,I.height),raw=mkC(I.width/2,I.height);raw.getContext('2d').drawImage(I,0,0,I.width/2,I.height,0,0,raw.width,raw.height);return[L,unpack(I,I.width,I.height,L,mkC(I.width/2,I.height)),raw]};
+      const sb=shotBg[i]||bg,[hL,hM,hR]=toLayer(hostI),[gL,gM,gR]=toLayer(guestI);
+      const c=mkC(1080,810);renderTogether(c.getContext('2d'),hL,gL,sb,hM&&gM,hR,gR);return[c];
     });
   }else imgs=a.map(m=>[m]);
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
@@ -616,7 +625,7 @@ $('bShareImg').addEventListener('click',()=>{if(!stripBlob)return;const f=new Fi
 $('bAgain').addEventListener('click',()=>{show('vShoot');say('shootStatus',mode==='together'?(connected?'Either of you can tap START again.':'Reconnecting… ask them to reload if this takes long.'):'Tap START for another strip.')});
 
 if(joinId&&/^[a-z0-9]{4,12}$/.test(joinId))join();else show('vHome');
-if(location.hostname==='localhost')window.__pb={placePair,scene,mkC,st:()=>({segReady,segFailed,hasMask,otherHasMask,lastMaskT,bg,rA:!!document.getElementById('rA').srcObject})};
+if(location.hostname==='localhost')window.__pb={placePair,scene,mkC,st:()=>({lastWait,segReady,segFailed,hasMask,otherHasMask,lastMaskT,bg,rA:!!document.getElementById('rA').srcObject})};
 }
 </script>
 </body>
