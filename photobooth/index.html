@@ -38,7 +38,10 @@ button{cursor:pointer;touch-action:manipulation}
 .curtain.l{left:0;border-right:1px solid #0a1a52}.curtain.r{right:0;border-left:1px solid #0a1a52}
 .rod{position:absolute;left:0;right:0;top:0;height:8px;background:linear-gradient(180deg,#c9a85a,#7c6230)}
 .screen{position:relative;aspect-ratio:4/3;border-radius:14px;background:#02040c;border:6px solid #1b1f2e;box-shadow:0 0 0 2px #3a4466,inset 0 0 30px rgba(0,0,0,.8);overflow:hidden}
-.vids{position:absolute;inset:0;display:grid;grid-template-columns:1fr}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;background:#050a1c}
+.hid{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.wait{position:absolute;right:10px;bottom:10px;padding:4px 11px;border-radius:999px;background:rgba(5,10,30,.65);font-size:13px;color:#cfdbff}
+.vids{display:none}
 .vids.two{grid-template-columns:1fr 1fr}
 .vids video{width:100%;height:100%;object-fit:cover;background:#050a1c}
 .vids.two video:first-child{border-right:2px solid #0b1438}
@@ -64,10 +67,9 @@ button{cursor:pointer;touch-action:manipulation}
   <div class="booth">
     <div class="rod"></div><div class="curtain l"></div><div class="curtain r"></div>
     <div class="screen" id="screen">
-      <div class="vids" id="vids">
-        <div class="slot" id="slotA"><video id="vA" playsinline autoplay muted></video><span class="tag" id="tagA">You</span></div>
-        <div class="slot" id="slotB" hidden><video id="vB" playsinline autoplay></video><span class="empty" id="emptyB">Waiting for the other person…</span><span class="tag" id="tagB">Them</span></div>
-      </div>
+      <canvas id="view" width="1080" height="810"></canvas>
+      <video id="vB" class="hid" playsinline autoplay></video>
+      <span class="wait" id="emptyB" hidden>Waiting for the other person…</span>
       <div class="idle" id="idle"><b>step inside ✦</b><span>Pick how you want to shoot below</span></div>
       <span id="shotN" hidden>1 / 4</span>
       <div id="cd"></div><div id="flash"></div>
@@ -141,7 +143,7 @@ button{cursor:pointer;touch-action:manipulation}
 #vResult{width:min(980px,100%);margin:0 auto;padding:0 14px 50px}
 .res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:22px;align-items:start}
 .stripBox{display:grid;place-items:center;padding:18px;border-radius:20px;background:rgba(14,24,66,.6);border:1px solid #2c428f}
-#stripImg{display:block;max-width:100%;max-height:78vh;border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.5);-webkit-touch-callout:default}
+#stripImg{display:block;max-width:100%;max-height:80vh;border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.5);-webkit-touch-callout:default}
 .opts h3{margin:0 0 8px;font-size:14px;font-weight:600;color:#cfdbff}
 .opts>div{margin-bottom:18px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -151,7 +153,7 @@ button{cursor:pointer;touch-action:manipulation}
 .opts input{width:100%;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid #3a52a6;background:#0a1235;font-size:16px}
 .acts{display:grid;gap:10px}
 .hint{font-size:13.5px;color:var(--dim);margin:2px 0 0}
-@media (max-width:700px){.res{grid-template-columns:1fr}#stripImg{max-height:none;width:min(100%,360px)}}
+@media (max-width:700px){.res{grid-template-columns:1fr}#stripImg{max-height:72vh;width:auto;max-width:100%}}
 </style>
 <section id="vResult" hidden>
   <div class="res">
@@ -159,6 +161,7 @@ button{cursor:pointer;touch-action:manipulation}
     <div class="opts">
       <div><h3>Frame</h3><div class="chips" id="frames"></div></div>
       <div><h3>Layout</h3><div class="chips" id="layouts"></div></div>
+      <div><h3>Save as</h3><div class="chips" id="saveAs"></div></div>
       <div><h3>Caption</h3><input id="cap" maxlength="40" autocomplete="off"></div>
       <div class="acts">
         <button class="btn main" id="bSave">Save strip</button>
@@ -206,13 +209,7 @@ function camError(e){
 }
 
 /* ---------- layout of the screen ---------- */
-function twoUp(){
-  $('vids').classList.add('two');$('slotB').hidden=false;
-  // host is always on the left, guest on the right, on both phones and in the strip
-  const a=$('slotA'),b=$('slotB');
-  if(role==='host'){$('vids').append(a,b)}else{$('vids').append(b,a)}
-  $('tagA').textContent='You';$('tagB').textContent=role==='host'?'Guest':'Host';
-}
+function twoUp(){$('emptyB').hidden=false}
 
 /* ---------- solo ---------- */
 $('bSolo').addEventListener('click',async()=>{
@@ -336,7 +333,7 @@ function scene(id){
 function thumb(id){if(id==='none')return'linear-gradient(135deg,#6b7280,#374151)';const c=document.createElement('canvas');c.width=120;c.height=90;c.getContext('2d').drawImage(scene(id),0,0,120,90);return`url(${c.toDataURL('image/jpeg',.7)})`}
 $('bgs').innerHTML=BGS.map(b=>`<button class="chip" data-b="${b.id}" aria-pressed="${b.id===bg}"><i class="th" style="background-image:${thumb(b.id)}"></i>${b.name}</button>`).join('');
 function markBg(){$('bgs').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.b===bg));
-  $('bgNote').textContent=mode==='together'&&bg!=='none'?'You stand on the left half of the scene and they stand on the right, so it looks like one booth. Changing it changes it for both of you.':''}
+  $('bgNote').textContent=mode==='together'&&bg!=='none'?'You\u2019re both cut out and placed in the same scene: the host a bit to the left, the guest a bit to the right, so you can lean in together. Changing it changes it for both of you.':''}
 $('bgs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;
   if(segFailed&&b.dataset.b!=='none'){$('bgState').textContent='· not available on this device';return}
   bg=b.dataset.b;if(bg!=='none')loadSeg();markBg();send({t:'bg',id:bg})});
@@ -347,20 +344,26 @@ function loadSeg(){
   sc.onload=async()=>{try{
     seg=new SelfieSegmentation({locateFile:f=>'seg/'+f});
     seg.setOptions({modelSelection:1,selfieMode:false});
-    seg.onResults(r=>compose(r.segmentationMask));
+    seg.onResults(r=>onMask(r.segmentationMask));
     await seg.initialize();segReady=true;bgState('')}catch(e){segFail()}};
   sc.onerror=segFail;document.head.append(sc);
 }
 function segFail(){segFailed=true;segReady=false;bg='none';markBg();bgState('not available on this device, showing the real room')}
+const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const OFF=.2; // how far each person sits from the centre, as a share of the scene width
+let segIn,si,selfP,sp,packed,pk,tmp,tc,rP,rMask,view,vc,hasMask=false;
 async function startPipe(){
-  if(out)return;
-  const W=mode==='together'?540:1080,H=810;
-  const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c};
-  out=mk();oc=out.getContext('2d');crop=mk();cc=crop.getContext('2d');pl=mk();pc=pl.getContext('2d');
+  if(crop)return;
+  const T=mode==='together',W=T?800:1080,H=T?600:810;
+  crop=mkC(W,H);cc=crop.getContext('2d');segIn=mkC(W,H);si=segIn.getContext('2d');
+  selfP=mkC(W,H);sp=selfP.getContext('2d');tmp=mkC(W,H);tc=tmp.getContext('2d');
+  view=$('view');vc=view.getContext('2d');
   rawV=document.createElement('video');rawV.muted=true;rawV.playsInline=true;rawV.setAttribute('playsinline','');rawV.srcObject=local;await rawV.play().catch(()=>{});
-  const vs=out.captureStream(30);
-  sendStream=new MediaStream([...vs.getVideoTracks(),...local.getAudioTracks()]);
-  $('vA').srcObject=new MediaStream(vs.getVideoTracks());$('vA').play().catch(()=>{});
+  if(T){
+    packed=mkC(W*2,H);pk=packed.getContext('2d');rP=mkC(W,H);rMask=mkC(W/4,H/4);
+    const vs=packed.captureStream(30);
+    sendStream=new MediaStream([...vs.getVideoTracks(),...local.getAudioTracks()]);
+  }
   markBg();if(bg!=='none')loadSeg();loop();
 }
 function drawCrop(){
@@ -368,34 +371,78 @@ function drawCrop(){
   const a=crop.width/crop.height;let sw=vw,sh=vw/a;if(sh>vh){sh=vh;sw=vh*a}
   cc.setTransform(-1,0,0,1,crop.width,0);cc.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,crop.width,crop.height);cc.setTransform(1,0,0,1,0,0);return true;
 }
-function compose(mask){
-  const W=out.width,H=out.height;
-  if(bg==='none'||!mask){oc.drawImage(crop,0,0);return}
-  pc.save();pc.globalCompositeOperation='copy';try{pc.filter='blur(2px)'}catch(e){}pc.drawImage(mask,0,0,W,H);pc.restore();
-  pc.globalCompositeOperation='source-in';pc.drawImage(crop,0,0);pc.globalCompositeOperation='source-over';
-  const sx=mode==='together'&&role==='guest'?SW/2:0;
-  oc.drawImage(scene(bg),sx,0,W,H,0,0,W,H);oc.drawImage(pl,0,0);
-}
-async function loop(){
-  if(drawCrop()){
-    if(bg!=='none'&&segReady){if(!busy){busy=true;try{await seg.send({image:crop})}catch(e){segFail()}busy=false}}
-    else compose(null);
+// person on transparent + (in together mode) a packed frame: [camera | white-on-black mask]
+function onMask(mask){
+  const W=crop.width,H=crop.height;
+  sp.save();sp.globalCompositeOperation='copy';try{sp.filter='blur(2px)'}catch(e){}sp.drawImage(mask,0,0,W,H);sp.restore();
+  sp.globalCompositeOperation='source-in';sp.drawImage(segIn,0,0);sp.globalCompositeOperation='source-over';
+  if(packed){
+    tc.save();tc.globalCompositeOperation='copy';try{tc.filter='blur(2px)'}catch(e){}tc.drawImage(mask,0,0,W,H);tc.restore();
+    tc.globalCompositeOperation='source-in';tc.fillStyle='#fff';tc.fillRect(0,0,W,H);tc.globalCompositeOperation='source-over';
+    pk.drawImage(segIn,0,0);pk.fillStyle='#000';pk.fillRect(W,0,W,H);pk.drawImage(tmp,W,0);
   }
+  hasMask=true;busy=false;
+}
+function noMask(){
+  const W=crop.width,H=crop.height;
+  sp.globalCompositeOperation='copy';sp.drawImage(crop,0,0);sp.globalCompositeOperation='source-over';
+  if(packed){pk.drawImage(crop,0,0);pk.fillStyle='#fff';pk.fillRect(W,0,W,H)}
+  hasMask=false;
+}
+// rebuild a person-with-transparency layer from a packed frame (live video or a still)
+function unpack(src,sw,sh,outC,maskC){
+  const W=outC.width,H=outC.height,half=sw/2,mw=maskC.width,mh=maskC.height,m=maskC.getContext('2d',{willReadFrequently:true});
+  m.drawImage(src,half,0,half,sh,0,0,mw,mh);
+  const d=m.getImageData(0,0,mw,mh),a=d.data;
+  for(let i=0;i<a.length;i+=4){a[i+3]=a[i];a[i]=a[i+1]=a[i+2]=255}
+  m.putImageData(d,0,0);
+  const o=outC.getContext('2d');o.save();o.globalCompositeOperation='copy';o.drawImage(maskC,0,0,W,H);
+  o.globalCompositeOperation='source-in';o.drawImage(src,0,0,half,sh,0,0,W,H);o.restore();
+}
+// one shared scene: host a little left, guest a little right, overlapping in the middle
+function renderTogether(x,hostL,guestL,sceneId){
+  const W=1080,H=810;
+  if(sceneId!=='none'){
+    x.drawImage(scene(sceneId),0,0,W,H);
+    if(hostL)x.drawImage(hostL,-OFF*W,0,W,H);
+    if(guestL)x.drawImage(guestL,OFF*W,0,W,H);
+  }else{
+    x.fillStyle='#050a1c';x.fillRect(0,0,W,H);
+    const sl=(L,dx)=>{if(!L)return;const lw=L.width,lh=L.height;x.drawImage(L,lw/4,0,lw/2,lh,dx,0,W/2,H)};
+    sl(hostL,0);sl(guestL,W/2);
+  }
+}
+function renderSolo(x){
+  x.drawImage(bg!=='none'&&hasMask?scene(bg):crop,0,0,1080,810);
+  if(bg!=='none'&&hasMask)x.drawImage(selfP,0,0,1080,810);
+}
+function loop(){
+  if(drawCrop()){
+    if(bg!=='none'&&segReady){
+      if(!busy){busy=true;si.drawImage(crop,0,0);seg.send({image:segIn}).then(()=>{busy=false}).catch(()=>{busy=false;segFail()})}
+    }else noMask();
+  }
+  if(mode==='together'){
+    const v=$('vB');let other=null;
+    if(remoteOk&&v.videoWidth){unpack(v,v.videoWidth,v.videoHeight,rP,rMask);other=rP}
+    renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg);
+  }else renderSolo(vc);
   requestAnimationFrame(loop);
 }
 
 /* ---------- the shoot ---------- */
-function grab(){return out&&out.width?out.toDataURL('image/jpeg',.88):null}
+function grab(){if(!crop)return null;return mode==='together'?packed.toDataURL('image/jpeg',.9):view.toDataURL('image/jpeg',.9)}
+let shotBg=[];
 async function session(starter){
   if(running)return;if(mode==='together'&&!connected)return;
   running=true;audio();mine=[];theirs=[];
   if(starter&&mode==='together')send({t:'start'});
-  $('bGo').disabled=true;$('shotN').hidden=false;
+  $('bGo').disabled=true;$('shotN').hidden=false;shotBg=[];
   const L=[...$('lights').children];L.forEach(i=>i.classList.remove('on'));
   for(let i=0;i<4;i++){
     $('shotN').textContent=`${i+1} / 4`;say('shootStatus',i===0?'Get ready…':'Next pose!');
     for(const n of [3,2,1]){const cd=$('cd');cd.textContent=n;cd.classList.remove('pop');void cd.offsetWidth;cd.classList.add('pop');beep(n===1?990:740);await sleep(1000)}
-    const img=grab();mine[i]=img;shutter();
+    const img=grab();mine[i]=img;shotBg[i]=bg;shutter();
     const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');L[i].classList.add('on');
     if(mode==='together'&&img)send({t:'shot',i,img});
     await sleep(1100);
@@ -409,25 +456,34 @@ $('bGo').addEventListener('click',()=>session(true));
 
 /* ---------- strip ---------- */
 const FRAMES=[
-  {id:'blue',name:'Simple blue',sw:'#2357d6',bg:'#2357d6',ink:'#ffffff',sub:'#cfe0ff'},
-  {id:'white',name:'Clean white',sw:'#ffffff',bg:'#ffffff',ink:'#2357d6',sub:'#7d95d6',line:'#2357d6'},
-  {id:'night',name:'Starry night',sw:'#0b1438',bg:'#0b1438',ink:'#ffe6a1',sub:'#9fb3e8',stars:1},
-  {id:'lily',name:'Lilies',sw:'#dce9ff',bg:'#dce9ff',ink:'#1d3f9e',sub:'#5b77c4',lilies:1},
-  {id:'sky',name:'Soft sky',sw:'linear-gradient(#8fb8ff,#e6f0ff)',bg:['#8fb8ff','#e9f2ff'],ink:'#1d3f9e',sub:'#47629f'}
+  {id:'blue',name:'Simple blue',sw:'#2357d6',bg:'#2357d6',ink:'#ffffff',sub:'#cfe0ff',st:['#0a1747','#132c7c']},
+  {id:'white',name:'Clean white',sw:'#ffffff',bg:'#ffffff',ink:'#2357d6',sub:'#7d95d6',line:'#2357d6',st:['#2357d6','#4f7ff0']},
+  {id:'night',name:'Starry night',sw:'#0b1438',bg:'#0b1438',ink:'#ffe6a1',sub:'#9fb3e8',stars:1,st:['#03061a','#14245e']},
+  {id:'lily',name:'Lilies',sw:'#dce9ff',bg:'#dce9ff',ink:'#1d3f9e',sub:'#5b77c4',lilies:1,st:['#7fa6f2','#b9d0ff']},
+  {id:'sky',name:'Soft sky',sw:'linear-gradient(#8fb8ff,#e6f0ff)',bg:['#8fb8ff','#e9f2ff'],ink:'#1d3f9e',sub:'#47629f',st:['#1d3f9e','#5d86e6']}
 ];
 const LAYOUTS=[{id:'strip',name:'Classic strip'},{id:'grid',name:'2 × 2 grid'}];
-let frame='blue',layout='strip',imgs=[];
+let frame='blue',layout='strip',imgs=[],saveAs='story';
+const SAVES=[{id:'story',name:'IG story (9:16)'},{id:'strip',name:'Strip only'}];
 const today=()=>{const d=new Date();return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
 $('cap').value='photobooth ✦';
 $('frames').innerHTML=FRAMES.map(f=>`<button class="chip" data-f="${f.id}" aria-pressed="${f.id===frame}"><i style="background:${f.sw}"></i>${f.name}</button>`).join('');
 $('layouts').innerHTML=LAYOUTS.map(l=>`<button class="chip" data-y="${l.id}" aria-pressed="${l.id===layout}">${l.name}</button>`).join('');
 $('frames').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;frame=b.dataset.f;$('frames').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));draw()});
 $('layouts').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(!b)return;layout=b.dataset.y;$('layouts').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));draw()});
+$('saveAs').innerHTML=SAVES.map(v=>`<button class="chip" data-v="${v.id}" aria-pressed="${v.id===saveAs}">${v.name}</button>`).join('');
+$('saveAs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;saveAs=b.dataset.v;$('saveAs').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));draw()});
 let capT;$('cap').addEventListener('input',()=>{clearTimeout(capT);capT=setTimeout(draw,250)});
 const load=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
 async function buildResult(){
   const a=await Promise.all(mine.map(load)),b=await Promise.all(theirs.map(load));
-  imgs=a.map((m,i)=>mode==='together'?(role==='host'?[m,b[i]]:[b[i],m]):[m]);
+  if(mode==='together'){
+    imgs=a.map((m,i)=>{
+      const hostI=role==='host'?m:b[i],guestI=role==='host'?b[i]:m;
+      const toLayer=I=>{if(!I)return null;const L=mkC(I.width/2,I.height);unpack(I,I.width,I.height,L,mkC(I.width/4,I.height/2));return L};
+      const c=mkC(1080,810);renderTogether(c.getContext('2d'),toLayer(hostI),toLayer(guestI),shotBg[i]||bg);return[c];
+    });
+  }else imgs=a.map(m=>[m]);
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
   await draw();show('vResult');
 }
@@ -448,17 +504,27 @@ async function draw(){
     const cx=grid?m+(i%2)*(cw+g):m,cy=grid?m+Math.floor(i/2)*(ch+g):m+i*(ch+g);
     x.fillStyle='#0b1438';x.fillRect(cx,cy,cw,ch);
     pair.forEach((im,k)=>{if(!im)return;const w=cw/pair.length;x.drawImage(im,cx+k*w,cy,w,ch)});
-    if(pair.length===2){x.fillStyle=F.bg instanceof Array?'#fff':F.bg;x.fillRect(cx+cw/2-2,cy,4,ch)}
   });
   if(F.lilies){const fy0=H-foot;lily(x,70,fy0+foot*.5,38,.3);lily(x,W-70,fy0+foot*.5,38,1.1);lily(x,128,fy0+foot*.72,18,.8);lily(x,W-128,fy0+foot*.3,18,.5)}
   const fy=H-foot;
   x.fillStyle=F.ink;x.textAlign='center';x.textBaseline='middle';
   x.font='italic 600 54px "Cormorant Garamond", Georgia, serif';x.fillText(($('cap').value||'').slice(0,40),W/2,fy+foot*.42,W-120);
   x.fillStyle=F.sub;x.font='500 22px "JetBrains Mono", monospace';x.fillText(today(),W/2,fy+foot*.78);
-  $('stripImg').src=c.toDataURL('image/jpeg',.92);
-  c.toBlob(b=>{stripBlob=b},'image/jpeg',.92);
+  const outC=saveAs==='story'?story(c,F):c;
+  $('stripImg').src=outC.toDataURL('image/jpeg',.92);
+  outC.toBlob(b=>{stripBlob=b},'image/jpeg',.93);
 }
 let stripBlob=null;
+function story(strip,F){
+  const W=1080,H=1920,c=mkC(W,H),x=c.getContext('2d');
+  const gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,F.st[0]);gr.addColorStop(1,F.st[1]);x.fillStyle=gr;x.fillRect(0,0,W,H);
+  let s=3;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  if(F.id==='night'||F.id==='blue'){for(let i=0;i<120;i++){x.globalAlpha=.25+rnd()*.6;x.fillStyle=rnd()<.3?'#ffe6a1':'#fff';x.beginPath();x.arc(rnd()*W,rnd()*H,rnd()*2.2+.5,0,7);x.fill()}x.globalAlpha=1}
+  if(F.id==='lily'||F.id==='sky'){x.globalAlpha=.55;for(let i=0;i<14;i++)lily(x,rnd()*W,rnd()*H,40+rnd()*60,rnd()*6);x.globalAlpha=1}
+  const k=Math.min((W-150)/strip.width,(H-300)/strip.height),dw=strip.width*k,dh=strip.height*k;
+  x.save();x.shadowColor='rgba(0,0,20,.45)';x.shadowBlur=50;x.shadowOffsetY=18;x.drawImage(strip,(W-dw)/2,(H-dh)/2,dw,dh);x.restore();
+  return c;
+}
 const fname=()=>'photobooth-'+new Date().toISOString().slice(0,10)+'.jpg';
 $('bSave').addEventListener('click',()=>{
   if(!stripBlob)return;const f=new File([stripBlob],fname(),{type:'image/jpeg'});
