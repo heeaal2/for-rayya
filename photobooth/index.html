@@ -135,6 +135,7 @@ button{cursor:pointer;touch-action:manipulation}
     <h3>Background <span id="bgState"></span></h3>
     <div class="chips" id="bgs"></div>
     <p class="note" id="bgNote"></p>
+    <p class="note" id="segInfo"></p>
   </section>
 </div>
 
@@ -286,6 +287,15 @@ function playSound(){const a=$('rA');a.muted=false;a.volume=1;const p=a.play();i
 const micOn=()=>{const t=local&&local.getAudioTracks()[0];return!!(t&&t.enabled&&t.readyState==='live')};
 let theirMicOn=true;
 function theirMic(on){theirMicOn=!!on;micNote()}
+let theirSeg='';
+function segInfo(){
+  if(mode!=='together'){$('segInfo').textContent='';return}
+  const me=segFailed?'not available':segReady?(hasMask?'working':'starting'):seg||segLoading?'loading':'off';
+  const th={'':'no news yet',loading:'loading',ready:'working',failed:'not available'}[theirSeg]||theirSeg;
+  $('segInfo').textContent=`Cutout · you: ${me}${segDel?' ('+segDel.toLowerCase()+')':''} · them: ${th}${theirSegMode?' ('+theirSegMode.toLowerCase()+')':''}`;
+}
+let theirSegMode='';
+setInterval(()=>{try{segInfo()}catch(e){}},1000);
 function micNote(){
   const mine=micOn(),n=[];
   if(local&&!local.getAudioTracks().length)n.push('Your mic isn\u2019t on. Allow the microphone for this site, then reload.');
@@ -301,7 +311,7 @@ function watchCall(c){
   });
 }
 function ready(){
-  connected=true;if(role==='host'||segFailed)send({t:'bg',id:bg,fail:segFailed?1:0});send({t:'mic',on:micOn()});show('vShoot');$('bGo').disabled=false;$('callCtl').hidden=false;
+  connected=true;if(role==='host'||segFailed)send({t:'bg',id:bg,fail:segFailed?1:0});send({t:'mic',on:micOn()});tellSeg(segFailed?'failed':segReady?'ready':seg||segLoading?'loading':'off');show('vShoot');$('bGo').disabled=false;$('callCtl').hidden=false;
   say('shootStatus','You\u2019re both in! Either of you can tap START, and the countdown runs on both phones.');micNote();
 }
 addEventListener('pointerdown',()=>{if(remoteOk&&$('rA').srcObject&&$('rA').paused)playSound()},true);
@@ -314,6 +324,7 @@ function onMsg(m){
   if(m.t==='start')session(false);
   if(m.t==='bg'&&BGS.some(b=>b.id===m.id)){if(m.fail){otherFailed=true;bgState('their device can\u2019t remove backgrounds, so you\u2019re both in your real rooms')}bg=segFailed||otherFailed?'none':m.id;if(bg!=='none')loadSeg();markBg()}
   if(m.t==='mic')theirMic(m.on);
+  if(m.t==='seg'&&typeof m.state==='string'){theirSeg=m.state.slice(0,12);theirSegMode=typeof m.mode==='string'?m.mode.slice(0,4):''}
   if(m.t==='shot'&&Number.isInteger(m.i)&&m.i>=0&&m.i<4&&typeof m.img==='string'&&m.img.startsWith('data:image/jpeg'))theirs[m.i]=m.img;
 }
 
@@ -378,29 +389,48 @@ $('bgs').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b
 const bgState=t=>$('bgState').textContent=t?'· '+t:'';
 let segLoading=false,lastTs=0,segT0=0,lastMaskT=0,ema=null,mC=null,mD=null,otherFailed=false;
 const MODELS=['https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite','seg/selfie.tflite'];
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let segFs=null,segMod=null,segDel='',flatRun=0,triedDel=new Set();
+async function makeSeg(delegates){
+  for(const model of (segMod?[segMod]:MODELS))for(const d of delegates){
+    if(triedDel.has(d+model))continue;triedDel.add(d+model);
+    try{const m=await segMod_create(model,d);segMod=model;segDel=d;return m}catch(e){}
+  }
+  return null;
+}
+const segMod_create=async(model,delegate)=>(await import('./seg2/vision_bundle.mjs')).ImageSegmenter.createFromOptions(segFs,{baseOptions:{modelAssetPath:model,delegate},runningMode:'VIDEO',outputCategoryMask:false,outputConfidenceMasks:true});
 async function loadSeg(){
-  if(seg||segFailed||segLoading)return;segLoading=true;bgState('loading…');
+  if(seg||segFailed||segLoading)return;segLoading=true;bgState('loading…');tellSeg('loading');
   try{
-    const {FilesetResolver,ImageSegmenter}=await import('./seg2/vision_bundle.mjs');
-    const fs=await FilesetResolver.forVisionTasks(new URL('seg2/wasm',location.href).href);
-    let made=null;
-    for(const model of MODELS){for(const delegate of ['GPU','CPU']){
-      try{made=await ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:model,delegate},runningMode:'VIDEO',outputCategoryMask:false,outputConfidenceMasks:true});break}catch(e){}
-    }if(made)break}
+    const {FilesetResolver}=await import('./seg2/vision_bundle.mjs');
+    segFs=segFs||await FilesetResolver.forVisionTasks(new URL('seg2/wasm',location.href).href);
+    const made=await makeSeg(isIOS?['CPU','GPU']:['GPU','CPU']);
     if(!made)throw new Error('no model');
-    seg=made;segReady=true;segT0=performance.now();bgState('');
+    seg=made;segReady=true;segT0=performance.now();lastMaskT=0;flatRun=0;bgState('');tellSeg('ready');
   }catch(e){segFail()}
   segLoading=false;
 }
+// a mask that is the same value everywhere for a while means this mode is broken on this device: try the other mode
+async function switchMode(){
+  const other=segDel==='GPU'?'CPU':'GPU';segReady=false;hasMask=false;
+  try{seg&&seg.close&&seg.close()}catch(e){}seg=null;
+  bgState('switching cutout mode…');
+  const made=await makeSeg([other]);
+  if(!made){segFail();return}
+  seg=made;segReady=true;segT0=performance.now();lastMaskT=0;flatRun=0;bgState('');tellSeg('ready');
+}
+function tellSeg(state){send({t:'seg',state,mode:segDel})}
 function segFail(){
-  segFailed=true;segReady=false;bg='none';markBg();
+  segFailed=true;segReady=false;bg='none';markBg();tellSeg('failed');
   bgState('your device can\u2019t remove backgrounds, so it\u2019s showing the real room');
   send({t:'bg',id:'none',fail:1});
 }
 // confidence (0..1 per pixel) -> soft alpha mask; a little temporal smoothing stops flicker
 function buildMask(f,w,h){
   if(!mC||mC.width!==w||mC.height!==h){mC=mkC(w,h);mD=mC.getContext('2d').createImageData(w,h);ema=new Float32Array(w*h)}
-  const a=mD.data;
+  const a=mD.data;let lo=1,hi=0;
+  for(let i=0;i<f.length;i+=37){const v=f[i];if(v<lo)lo=v;if(v>hi)hi=v}
+  if(hi-lo<.02){flatRun+=hi>.05?8:1;if(flatRun>600&&!segLoading){flatRun=-1e9;switchMode();return}}else flatRun=0;
   for(let i=0;i<f.length;i++){
     const e=ema[i]=ema[i]*.4+f[i]*.6;
     let t=(e-.35)/.4;t=t<0?0:t>1?1:t;
@@ -412,14 +442,16 @@ function buildMask(f,w,h){
 function runSeg(){
   const ts=Math.max(performance.now(),lastTs+1);lastTs=ts;
   si.drawImage(crop,0,0);
+  if(!segSm){segSm=mkC(320,240);ss=segSm.getContext('2d')}
+  ss.drawImage(segIn,0,0,320,240);
   try{
-    seg.segmentForVideo(segIn,ts,r=>{const m=r&&r.confidenceMasks&&r.confidenceMasks[0];if(m)buildMask(m.getAsFloat32Array(),m.width,m.height)});
+    seg.segmentForVideo(segSm,ts,r=>{const m=r&&r.confidenceMasks&&r.confidenceMasks[0];if(m)buildMask(m.getAsFloat32Array(),m.width,m.height)});
   }catch(e){segFail();return}
   if(!lastMaskT&&performance.now()-segT0>6000)segFail(); // never produced a mask: give up cleanly
 }
 const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const OFF=.2; // how far each person sits from the centre, as a share of the scene width
-let segIn,si,selfP,sp,packed,pk,tmp,tc,rP,rMask,rRaw,view,vc,hasMask=false,otherHasMask=false;
+let segSm=null,ss=null,segIn,si,selfP,sp,packed,pk,tmp,tc,rP,rMask,rRaw,view,vc,hasMask=false,otherHasMask=false;
 async function startPipe(){
   if(crop)return;
   const T=mode==='together',W=T?800:1080,H=T?600:810;
@@ -483,7 +515,7 @@ function renderTogether(x,hostL,guestL,sceneId,merged,hostR,guestR){
     sl(hostR||hostL,0);sl(guestR||guestL,W/2);
   }
 }
-let lastWait='';
+let lastWait='',segTick=0;
 function waitNote(merged){
   let t='';
   if(bg!=='none'&&!merged){t=!hasMask?'setting up your cutout…':!remoteOk?'':'waiting for their cutout…'}
@@ -496,7 +528,7 @@ function renderSolo(x){
 function loop(){
   if(drawCrop()){
     if(bg!=='none'&&segReady){
-      runSeg();
+      if(segDel!=='CPU'||(segTick=(segTick+1)%2)===0)runSeg();
     }else noMask();
   }
   if(mode==='together'){
