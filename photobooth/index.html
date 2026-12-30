@@ -433,7 +433,7 @@ function buildMask(f,w,h){
   if(hi-lo<.02){flatRun+=hi>.05?8:1;if(flatRun>600&&!segLoading){flatRun=-1e9;switchMode();return}}else flatRun=0;
   for(let i=0;i<f.length;i++){
     const e=ema[i]=ema[i]*.4+f[i]*.6;
-    let t=(e-.35)/.4;t=t<0?0:t>1?1:t;
+    let t=(e-.45)/.35;t=t<0?0:t>1?1:t;
     const j=i*4;a[j]=a[j+1]=a[j+2]=255;a[j+3]=t*t*(3-2*t)*255;
   }
   mC.getContext('2d').putImageData(mD,0,0);
@@ -451,7 +451,7 @@ function runSeg(){
 }
 const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const OFF=.2; // how far each person sits from the centre, as a share of the scene width
-let segSm=null,ss=null,segIn,si,selfP,sp,packed,pk,tmp,tc,rP,rMask,rRaw,view,vc,hasMask=false,otherHasMask=false;
+let rFrame=null,segSm=null,ss=null,segIn,si,selfP,sp,packed,pk,tmp,tc,rP,rMask,rRaw,view,vc,hasMask=false,otherHasMask=false;
 async function startPipe(){
   if(crop)return;
   const T=mode==='together',W=T?800:1080,H=T?600:810;
@@ -495,7 +495,7 @@ function unpack(src,sw,sh,outC,maskC){
   m.drawImage(src,half,0,half,sh,0,0,mw,mh);
   const d=m.getImageData(0,0,mw,mh),a=d.data;
   let full=0;
-  for(let i=0;i<a.length;i+=4){let v=(a[i]-28)*1.32;v=v<0?0:v>255?255:v;if(v>240)full++;a[i+3]=v;a[i]=a[i+1]=a[i+2]=255}
+  for(let i=0;i<a.length;i+=4){let v=(a[i]-70)*1.7;v=v<0?0:v>255?255:v;if(a[i]>215)full++;a[i+3]=v;a[i]=a[i+1]=a[i+2]=255}
   m.putImageData(d,0,0);
   const o=outC.getContext('2d');o.save();o.imageSmoothingQuality='high';o.globalCompositeOperation='copy';o.drawImage(maskC,0,0,W,H);
   o.globalCompositeOperation='source-in';o.drawImage(src,0,0,half,sh,0,0,W,H);o.restore();
@@ -534,7 +534,12 @@ function loop(){
   if(mode==='together'){
     const v=$('vB');let other=null;
     let otherRaw=null;
-    if(remoteOk&&v.videoWidth){otherHasMask=unpack(v,v.videoWidth,v.videoHeight,rP,rMask);other=rP;rRaw.getContext('2d').drawImage(v,0,0,v.videoWidth/2,v.videoHeight,0,0,rRaw.width,rRaw.height);otherRaw=rRaw}
+    if(remoteOk&&v.videoWidth){
+      const fw=v.videoWidth,fh=v.videoHeight;
+      if(!rFrame||rFrame.width!==fw||rFrame.height!==fh)rFrame=mkC(fw,fh);
+      rFrame.getContext('2d').drawImage(v,0,0,fw,fh);
+      otherHasMask=unpack(rFrame,fw,fh,rP,rMask);other=rP;
+      rRaw.getContext('2d').drawImage(rFrame,0,0,fw/2,fh,0,0,rRaw.width,rRaw.height);otherRaw=rRaw}
     const merged=bg!=='none'&&hasMask&&otherHasMask;
     renderTogether(vc,role==='host'?selfP:other,role==='host'?other:selfP,bg,merged,role==='host'?crop:otherRaw,role==='host'?otherRaw:crop);
     waitNote(merged);
